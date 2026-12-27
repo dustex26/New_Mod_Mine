@@ -1,0 +1,139 @@
+Compiled from "ItemDuctTapeGag.java"
+public class com.yuti.kidnapmod.items.ItemDuctTapeGag extends com.yuti.kidnapmod.items.ItemGagColored {
+  public com.yuti.kidnapmod.items.ItemDuctTapeGag(java.lang.String, com.yuti.kidnapmod.extrainventory.ExtraBondageMaterial);
+    Code:
+       0: aload_0
+       1: aload_1
+       2: aload_2
+       3: getstatic     #13                 // Field net/minecraft/item/EnumDyeColor.GRAY:Lnet/minecraft/item/EnumDyeColor;
+       6: invokespecial #16                 // Method com/yuti/kidnapmod/items/ItemGagColored."<init>":(Ljava/lang/String;Lcom/yuti/kidnapmod/extrainventory/ExtraBondageMaterial;Lnet/minecraft/item/EnumDyeColor;)V
+       9: aload_0
+      10: bipush        19
+      12: putfield      #20                 // Field countItem:I
+      15: return
+
+  public void registerModels();
+    Code:
+       0: aload_0
+       1: invokespecial #30                 // Method com/yuti/kidnapmod/items/ItemGagColored.registerModels:()V
+       4: getstatic     #36                 // Field com/yuti/kidnapmod/KidnapModMain.proxy:Lcom/yuti/kidnapmod/proxy/CommonProxy;
+       7: aload_0
+       8: new           #38                 // class java/lang/StringBuilder
+      11: dup
+      12: invokespecial #40                 // Method java/lang/StringBuilder."<init>":()V
+      15: aload_0
+      16: invokevirtual #44                 // Method getRegistryName:()Lnet/minecraft/util/ResourceLocation;
+      19: invokevirtual #50                 // Method net/minecraft/util/ResourceLocation.toString:()Ljava/lang/String;
+      22: invokevirtual #54                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      25: ldc           #56                 // String _clear
+      27: invokevirtual #54                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      30: invokevirtual #57                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      33: bipush        16
+      35: ldc           #59                 // String inventory
+      37: invokevirtual #65                 // Method com/yuti/kidnapmod/proxy/CommonProxy.registerItemRenderer:(Lnet/minecraft/item/Item;Ljava/lang/String;ILjava/lang/String;)V
+      40: getstatic     #36                 // Field com/yuti/kidnapmod/KidnapModMain.proxy:Lcom/yuti/kidnapmod/proxy/CommonProxy;
+      43: aload_0
+      44: new           #38                 // class java/lang/StringBuilder
+      47: dup
+      48: invokespecial #40                 // Method java/lang/StringBuilder."<init>":()V
+      51: aload_0
+      52: invokevirtual #44                 // Method getRegistryName:()Lnet/minecraft/util/ResourceLocation;
+      55: invokevirtual #50                 // Method net/minecraft/util/ResourceLocation.toString:()Ljava/lang/String;
+      58: invokevirtual #54                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      61: ldc           #67                 // String _clear_stuff
+      63: invokevirtual #54                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      66: invokevirtual #57                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      69: bipush        17
+      71: ldc           #59                 // String inventory
+      73: invokevirtual #65                 // Method com/yuti/kidnapmod/proxy/CommonProxy.registerItemRenderer:(Lnet/minecraft/item/Item;Ljava/lang/String;ILjava/lang/String;)V
+      76: getstatic     #36                 // Field com/yuti/kidnapmod/KidnapModMain.proxy:Lcom/yuti/kidnapmod/proxy/CommonProxy;
+      79: aload_0
+      80: new           #38                 // class java/lang/StringBuilder
+      83: dup
+      84: invokespecial #40                 // Method java/lang/StringBuilder."<init>":()V
+      87: aload_0
+      88: invokevirtual #44                 // Method getRegistryName:()Lnet/minecraft/util/ResourceLocation;
+      91: invokevirtual #50                 // Method net/minecraft/util/ResourceLocation.toString:()Ljava/lang/String;
+      94: invokevirtual #54                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      97: ldc           #69                 // String _caution
+      99: invokevirtual #54                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+     102: invokevirtual #57                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+     105: bipush        18
+     107: ldc           #59                 // String inventory
+     109: invokevirtual #65                 // Method com/yuti/kidnapmod/proxy/CommonProxy.registerItemRenderer:(Lnet/minecraft/item/Item;Ljava/lang/String;ILjava/lang/String;)V
+     112: return
+
+  public void registerVariants();
+    Code:
+       0: aload_0
+       1: invokespecial #72                 // Method com/yuti/kidnapmod/items/ItemGagColored.registerVariants:()V
+       4: aload_0
+       5: getfield      #76                 // Field variants:Ljava/util/List;
+       8: getstatic     #81                 // Field com/yuti/kidnapmod/extrainventory/ExtraBondageMaterial.TAPE_CLEAR:Lcom/yuti/kidnapmod/extrainventory/ExtraBondageMaterial;
+      11: invokeinterface #87,  2           // InterfaceMethod java/util/List.add:(Ljava/lang/Object;)Z
+      16: pop
+      17: aload_0
+      18: getfield      #76                 // Field variants:Ljava/util/List;
+      21: getstatic     #90                 // Field com/yuti/kidnapmod/extrainventory/ExtraBondageMaterial.TAPE_CLEAR_STUFF:Lcom/yuti/kidnapmod/extrainventory/ExtraBondageMaterial;
+      24: invokeinterface #87,  2           // InterfaceMethod java/util/List.add:(Ljava/lang/Object;)Z
+      29: pop
+      30: aload_0
+      31: getfield      #76                 // Field variants:Ljava/util/List;
+      34: getstatic     #93                 // Field com/yuti/kidnapmod/extrainventory/ExtraBondageMaterial.TAPE_CAUTION:Lcom/yuti/kidnapmod/extrainventory/ExtraBondageMaterial;
+      37: invokeinterface #87,  2           // InterfaceMethod java/util/List.add:(Ljava/lang/Object;)Z
+      42: pop
+      43: return
+
+  public java.lang.String func_77667_c(net.minecraft.item.ItemStack);
+    Code:
+       0: aload_0
+       1: invokevirtual #98                 // Method func_77658_a:()Ljava/lang/String;
+       4: astore_2
+       5: iconst_0
+       6: istore_3
+       7: aload_1
+       8: ifnull        16
+      11: aload_1
+      12: invokevirtual #104                // Method net/minecraft/item/ItemStack.func_77960_j:()I
+      15: istore_3
+      16: iload_3
+      17: bipush        16
+      19: if_icmpne     42
+      22: new           #38                 // class java/lang/StringBuilder
+      25: dup
+      26: invokespecial #40                 // Method java/lang/StringBuilder."<init>":()V
+      29: aload_2
+      30: invokevirtual #54                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      33: ldc           #56                 // String _clear
+      35: invokevirtual #54                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      38: invokevirtual #57                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      41: areturn
+      42: iload_3
+      43: bipush        17
+      45: if_icmpne     68
+      48: new           #38                 // class java/lang/StringBuilder
+      51: dup
+      52: invokespecial #40                 // Method java/lang/StringBuilder."<init>":()V
+      55: aload_2
+      56: invokevirtual #54                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      59: ldc           #67                 // String _clear_stuff
+      61: invokevirtual #54                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      64: invokevirtual #57                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      67: areturn
+      68: iload_3
+      69: bipush        18
+      71: if_icmpne     94
+      74: new           #38                 // class java/lang/StringBuilder
+      77: dup
+      78: invokespecial #40                 // Method java/lang/StringBuilder."<init>":()V
+      81: aload_2
+      82: invokevirtual #54                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      85: ldc           #69                 // String _caution
+      87: invokevirtual #54                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      90: invokevirtual #57                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      93: areturn
+      94: aload_0
+      95: aload_1
+      96: invokespecial #108                // Method com/yuti/kidnapmod/items/ItemGagColored.func_77667_c:(Lnet/minecraft/item/ItemStack;)Ljava/lang/String;
+      99: areturn
+}

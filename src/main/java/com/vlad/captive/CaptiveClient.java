@@ -79,7 +79,7 @@ public class CaptiveClient {
         bus.addListener((EntityRenderersEvent.AddLayers e) -> {
             for (PlayerModelType type : e.getSkins()) {
                 AvatarRenderer<AbstractClientPlayer> renderer = e.getPlayerRenderer(type);
-                if (renderer != null) renderer.addLayer(new WearLayer(renderer, new WearModel(e.getEntityModels().bakeLayer(WEAR_LAYER))));
+                if (renderer != null) renderer.addLayer(new WearLayer(renderer, e.getEntityModels()));
             }
         });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
@@ -211,35 +211,40 @@ public class CaptiveClient {
         }
     }
 
+    // Две отдельные модели с фиксированной видимостью: SubmitNodeCollector рендерит
+    // отложенно, поэтому менять visible одной модели между submit нельзя — иначе
+    // оба прохода читают последнее состояние и кляп уезжает на тело.
     static class WearLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
-        private final WearModel model;
+        private final WearModel headModel, bodyModel;
 
-        WearLayer(AvatarRenderer<AbstractClientPlayer> renderer, WearModel model) {
+        WearLayer(AvatarRenderer<AbstractClientPlayer> renderer, net.minecraft.client.model.geom.EntityModelSet models) {
             super(renderer);
-            this.model = model;
+            headModel = new WearModel(models.bakeLayer(WEAR_LAYER));
+            bodyModel = new WearModel(models.bakeLayer(WEAR_LAYER));
+            setVis(headModel, true, false);
+            setVis(bodyModel, false, true);
         }
 
         @Override
         public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state, float netHeadYaw, float headPitch) {
-            model.setupAnim(state);
             if (wearHeadTex != null) {
-                setVis(true, false);
-                collector.submitModel(model, state, poseStack, RenderType.entityCutoutNoCull(wearHeadTex), light, OverlayTexture.NO_OVERLAY, -1, null);
+                headModel.setupAnim(state);
+                collector.submitModel(headModel, state, poseStack, RenderType.entityCutoutNoCull(wearHeadTex), light, OverlayTexture.NO_OVERLAY, -1, null);
             }
             if (wearBodyTex != null) {
-                setVis(false, true);
-                collector.submitModel(model, state, poseStack, RenderType.entityCutoutNoCull(wearBodyTex), light, OverlayTexture.NO_OVERLAY, -1, null);
+                bodyModel.setupAnim(state);
+                collector.submitModel(bodyModel, state, poseStack, RenderType.entityCutoutNoCull(wearBodyTex), light, OverlayTexture.NO_OVERLAY, -1, null);
             }
         }
 
-        private void setVis(boolean head, boolean body) {
-            model.head.visible = head;
-            model.hat.visible = head;
-            model.body.visible = body;
-            model.rightArm.visible = body;
-            model.leftArm.visible = body;
-            model.rightLeg.visible = false;
-            model.leftLeg.visible = false;
+        private static void setVis(WearModel m, boolean head, boolean body) {
+            m.head.visible = head;
+            m.hat.visible = head;
+            m.body.visible = body;
+            m.rightArm.visible = body;
+            m.leftArm.visible = body;
+            m.rightLeg.visible = false;
+            m.leftLeg.visible = false;
         }
     }
 }

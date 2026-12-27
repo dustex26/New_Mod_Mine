@@ -1,0 +1,86 @@
+Compiled from "ModelWrapped.java"
+public class com.yuti.kidnapmod.models.render.wrapped.ModelWrapped extends net.minecraft.client.model.ModelBiped {
+  public com.yuti.kidnapmod.models.render.wrapped.ModelWrapped();
+    Code:
+       0: aload_0
+       1: ldc           #8                  // float 0.51f
+       3: invokespecial #11                 // Method net/minecraft/client/model/ModelBiped."<init>":(F)V
+       6: return
+
+  public void func_78087_a(float, float, float, float, float, float, net.minecraft.entity.Entity);
+    Code:
+       0: aload_0
+       1: fload_1
+       2: fload_2
+       3: fload_3
+       4: fload         4
+       6: fload         5
+       8: fload         6
+      10: aload         7
+      12: invokespecial #17                 // Method net/minecraft/client/model/ModelBiped.func_78087_a:(FFFFFFLnet/minecraft/entity/Entity;)V
+      15: aload_0
+      16: getfield      #21                 // Field field_178722_k:Lnet/minecraft/client/model/ModelRenderer;
+      19: fconst_0
+      20: putfield      #27                 // Field net/minecraft/client/model/ModelRenderer.field_78795_f:F
+      23: aload_0
+      24: getfield      #21                 // Field field_178722_k:Lnet/minecraft/client/model/ModelRenderer;
+      27: fconst_0
+      28: putfield      #30                 // Field net/minecraft/client/model/ModelRenderer.field_78808_h:F
+      31: aload_0
+      32: getfield      #33                 // Field field_178721_j:Lnet/minecraft/client/model/ModelRenderer;
+      35: fconst_0
+      36: putfield      #27                 // Field net/minecraft/client/model/ModelRenderer.field_78795_f:F
+      39: aload_0
+      40: getfield      #33                 // Field field_178721_j:Lnet/minecraft/client/model/ModelRenderer;
+      43: fconst_0
+      44: putfield      #30                 // Field net/minecraft/client/model/ModelRenderer.field_78808_h:F
+      47: aload_0
+      48: getfield      #36                 // Field field_178724_i:Lnet/minecraft/client/model/ModelRenderer;
+      51: dup
+      52: getfield      #39                 // Field net/minecraft/client/model/ModelRenderer.field_82906_o:F
+      55: ldc           #40                 // float 0.1f
+      57: fsub
+      58: putfield      #39                 // Field net/minecraft/client/model/ModelRenderer.field_82906_o:F
+      61: aload_0
+      62: getfield      #43                 // Field field_178723_h:Lnet/minecraft/client/model/ModelRenderer;
+      65: dup
+      66: getfield      #39                 // Field net/minecraft/client/model/ModelRenderer.field_82906_o:F
+      69: ldc           #40                 // float 0.1f
+      71: fadd
+      72: putfield      #39                 // Field net/minecraft/client/model/ModelRenderer.field_82906_o:F
+      75: aload_0
+      76: getfield      #36                 // Field field_178724_i:Lnet/minecraft/client/model/ModelRenderer;
+      79: fconst_0
+      80: putfield      #27                 // Field net/minecraft/client/model/ModelRenderer.field_78795_f:F
+      83: aload_0
+      84: getfield      #36                 // Field field_178724_i:Lnet/minecraft/client/model/ModelRenderer;
+      87: fconst_0
+      88: putfield      #30                 // Field net/minecraft/client/model/ModelRenderer.field_78808_h:F
+      91: aload_0
+      92: getfield      #36                 // Field field_178724_i:Lnet/minecraft/client/model/ModelRenderer;
+      95: fconst_0
+      96: putfield      #46                 // Field net/minecraft/client/model/ModelRenderer.field_78796_g:F
+      99: aload_0
+     100: getfield      #43                 // Field field_178723_h:Lnet/minecraft/client/model/ModelRenderer;
+     103: fconst_0
+     104: putfield      #27                 // Field net/minecraft/client/model/ModelRenderer.field_78795_f:F
+     107: aload_0
+     108: getfield      #43                 // Field field_178723_h:Lnet/minecraft/client/model/ModelRenderer;
+     111: fconst_0
+     112: putfield      #30                 // Field net/minecraft/client/model/ModelRenderer.field_78808_h:F
+     115: aload_0
+     116: getfield      #43                 // Field field_178723_h:Lnet/minecraft/client/model/ModelRenderer;
+     119: fconst_0
+     120: putfield      #46                 // Field net/minecraft/client/model/ModelRenderer.field_78796_g:F
+     123: invokestatic  #51                 // Method net/minecraft/client/renderer/GlStateManager.func_179094_E:()V
+     126: aload_0
+     127: getfield      #36                 // Field field_178724_i:Lnet/minecraft/client/model/ModelRenderer;
+     130: ldc           #52                 // float 0.052f
+     132: invokevirtual #55                 // Method net/minecraft/client/model/ModelRenderer.func_78785_a:(F)V
+     135: aload_0
+     136: getfield      #43                 // Field field_178723_h:Lnet/minecraft/client/model/ModelRenderer;
+     139: ldc           #52                 // float 0.052f
+     141: invokevirtual #55                 // Method net/minecraft/client/model/ModelRenderer.func_78785_a:(F)V
+     144: invokestatic  #58                 // Method net/minecraft/client/renderer/GlStateManager.func_179121_F:()V
+     147: return
+}

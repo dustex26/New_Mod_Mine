@@ -1,0 +1,63 @@
+Compiled from "ModelAdjusted.java"
+public class com.yuti.kidnapmod.models.render.ModelAdjusted extends net.minecraft.client.model.ModelBiped {
+  public com.yuti.kidnapmod.models.render.ModelAdjusted(float, float);
+    Code:
+       0: aload_0
+       1: fload_1
+       2: invokespecial #10                 // Method net/minecraft/client/model/ModelBiped."<init>":(F)V
+       5: aload_0
+       6: new           #12                 // class net/minecraft/client/model/ModelRenderer
+       9: dup
+      10: aload_0
+      11: iconst_0
+      12: iconst_0
+      13: invokespecial #15                 // Method net/minecraft/client/model/ModelRenderer."<init>":(Lnet/minecraft/client/model/ModelBase;II)V
+      16: putfield      #19                 // Field field_78116_c:Lnet/minecraft/client/model/ModelRenderer;
+      19: aload_0
+      20: getfield      #19                 // Field field_78116_c:Lnet/minecraft/client/model/ModelRenderer;
+      23: ldc           #20                 // float -4.0f
+      25: ldc           #21                 // float -8.0f
+      27: fload_2
+      28: fsub
+      29: ldc           #20                 // float -4.0f
+      31: bipush        8
+      33: bipush        8
+      35: bipush        8
+      37: fload_1
+      38: invokevirtual #25                 // Method net/minecraft/client/model/ModelRenderer.func_78790_a:(FFFIIIF)V
+      41: aload_0
+      42: getfield      #19                 // Field field_78116_c:Lnet/minecraft/client/model/ModelRenderer;
+      45: fconst_0
+      46: fconst_0
+      47: fconst_0
+      48: invokevirtual #29                 // Method net/minecraft/client/model/ModelRenderer.func_78793_a:(FFF)V
+      51: aload_0
+      52: new           #12                 // class net/minecraft/client/model/ModelRenderer
+      55: dup
+      56: aload_0
+      57: bipush        32
+      59: iconst_0
+      60: invokespecial #15                 // Method net/minecraft/client/model/ModelRenderer."<init>":(Lnet/minecraft/client/model/ModelBase;II)V
+      63: putfield      #32                 // Field field_178720_f:Lnet/minecraft/client/model/ModelRenderer;
+      66: aload_0
+      67: getfield      #32                 // Field field_178720_f:Lnet/minecraft/client/model/ModelRenderer;
+      70: ldc           #20                 // float -4.0f
+      72: ldc           #21                 // float -8.0f
+      74: fload_2
+      75: fsub
+      76: ldc           #20                 // float -4.0f
+      78: bipush        8
+      80: bipush        8
+      82: bipush        8
+      84: fload_1
+      85: ldc           #33                 // float 0.5f
+      87: fadd
+      88: invokevirtual #25                 // Method net/minecraft/client/model/ModelRenderer.func_78790_a:(FFFIIIF)V
+      91: aload_0
+      92: getfield      #32                 // Field field_178720_f:Lnet/minecraft/client/model/ModelRenderer;
+      95: fconst_0
+      96: fconst_0
+      97: fconst_0
+      98: invokevirtual #29                 // Method net/minecraft/client/model/ModelRenderer.func_78793_a:(FFF)V
+     101: return
+}

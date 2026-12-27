@@ -1,0 +1,467 @@
+Compiled from "ExtraBondageItemRenderLayer.java"
+public final class com.yuti.kidnapmod.models.layers.ExtraBondageItemRenderLayer implements net.minecraft.client.renderer.entity.layers.LayerRenderer<net.minecraft.entity.player.EntityPlayer> {
+  protected net.minecraft.client.model.ModelBiped modelArmor;
+
+  private final net.minecraft.client.renderer.entity.RenderLivingBase<?> renderer;
+
+  private float alpha;
+
+  private float colorR;
+
+  private float colorG;
+
+  private float colorB;
+
+  protected static final net.minecraft.util.ResourceLocation ENCHANTED_ITEM_GLINT_RES;
+
+  private static final java.util.Map<java.lang.String, net.minecraft.util.ResourceLocation> ITEMS_TEXTURE_RES_MAP;
+
+  public com.yuti.kidnapmod.models.layers.ExtraBondageItemRenderLayer(net.minecraft.client.renderer.entity.RenderLivingBase<?>);
+    Code:
+       0: aload_0
+       1: invokespecial #42                 // Method java/lang/Object."<init>":()V
+       4: aload_0
+       5: fconst_1
+       6: putfield      #44                 // Field alpha:F
+       9: aload_0
+      10: fconst_1
+      11: putfield      #46                 // Field colorR:F
+      14: aload_0
+      15: fconst_1
+      16: putfield      #48                 // Field colorG:F
+      19: aload_0
+      20: fconst_1
+      21: putfield      #50                 // Field colorB:F
+      24: aload_0
+      25: aload_1
+      26: putfield      #52                 // Field renderer:Lnet/minecraft/client/renderer/entity/RenderLivingBase;
+      29: aload_0
+      30: invokevirtual #55                 // Method initArmor:()V
+      33: return
+
+  public void doRenderLayer(net.minecraft.entity.player.EntityPlayer, float, float, float, float, float, float, float);
+    Code:
+       0: aload_1
+       1: getstatic     #66                 // Field net/minecraft/init/MobEffects.field_76441_p:Lnet/minecraft/potion/Potion;
+       4: invokevirtual #72                 // Method net/minecraft/entity/player/EntityPlayer.func_70660_b:(Lnet/minecraft/potion/Potion;)Lnet/minecraft/potion/PotionEffect;
+       7: ifnull        11
+      10: return
+      11: aload_1
+      12: invokestatic  #78                 // Method com/yuti/kidnapmod/extrainventory/ExtraBondageItemHelper.getExtraBondageItemHandler:(Lnet/minecraft/entity/player/EntityPlayer;)Lcom/yuti/kidnapmod/extrainventory/capabilities/IExtraBondageItemHandler;
+      15: astore        9
+      17: iconst_0
+      18: istore        10
+      20: iload         10
+      22: aload         9
+      24: invokeinterface #84,  1           // InterfaceMethod com/yuti/kidnapmod/extrainventory/capabilities/IExtraBondageItemHandler.getSlots:()I
+      29: if_icmpge     64
+      32: aload_0
+      33: aload_1
+      34: fload_2
+      35: fload_3
+      36: fload         4
+      38: fload         5
+      40: fload         6
+      42: fload         7
+      44: fload         8
+      46: aload         9
+      48: iload         10
+      50: invokeinterface #88,  2           // InterfaceMethod com/yuti/kidnapmod/extrainventory/capabilities/IExtraBondageItemHandler.getStackInSlot:(I)Lnet/minecraft/item/ItemStack;
+      55: invokespecial #92                 // Method renderItem:(Lnet/minecraft/entity/player/EntityPlayer;FFFFFFFLnet/minecraft/item/ItemStack;)V
+      58: iinc          10, 1
+      61: goto          20
+      64: return
+
+  private void renderItem(net.minecraft.entity.player.EntityPlayer, float, float, float, float, float, float, float, net.minecraft.item.ItemStack);
+    Code:
+       0: aload         9
+       2: ifnull        185
+       5: aload         9
+       7: invokevirtual #111                // Method net/minecraft/item/ItemStack.func_77973_b:()Lnet/minecraft/item/Item;
+      10: instanceof    #113                // class com/yuti/kidnapmod/extrainventory/IExtraBondageItem
+      13: ifeq          185
+      16: aload         9
+      18: invokevirtual #111                // Method net/minecraft/item/ItemStack.func_77973_b:()Lnet/minecraft/item/Item;
+      21: checkcast     #113                // class com/yuti/kidnapmod/extrainventory/IExtraBondageItem
+      24: astore        10
+      26: aload         10
+      28: invokeinterface #117,  1          // InterfaceMethod com/yuti/kidnapmod/extrainventory/IExtraBondageItem.canRender:()Z
+      33: ifeq          185
+      36: aload         10
+      38: aload         9
+      40: invokeinterface #121,  2          // InterfaceMethod com/yuti/kidnapmod/extrainventory/IExtraBondageItem.getType:(Lnet/minecraft/item/ItemStack;)Lcom/yuti/kidnapmod/extrainventory/ExtraBondageItemType;
+      45: astore        11
+      47: aload_0
+      48: getfield      #123                // Field modelArmor:Lnet/minecraft/client/model/ModelBiped;
+      51: astore        12
+      53: aload_0
+      54: aload_1
+      55: aload         9
+      57: aload         11
+      59: aload         12
+      61: invokevirtual #127                // Method getBondageModel:(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/item/ItemStack;Lcom/yuti/kidnapmod/extrainventory/ExtraBondageItemType;Lnet/minecraft/client/model/ModelBiped;)Lnet/minecraft/client/model/ModelBiped;
+      64: astore        12
+      66: aload         12
+      68: ifnull        185
+      71: aload         12
+      73: aload_0
+      74: getfield      #52                 // Field renderer:Lnet/minecraft/client/renderer/entity/RenderLivingBase;
+      77: invokevirtual #133                // Method net/minecraft/client/renderer/entity/RenderLivingBase.func_177087_b:()Lnet/minecraft/client/model/ModelBase;
+      80: invokevirtual #139                // Method net/minecraft/client/model/ModelBiped.func_178686_a:(Lnet/minecraft/client/model/ModelBase;)V
+      83: aload         12
+      85: aload_1
+      86: fload_2
+      87: fload_3
+      88: fload         4
+      90: invokevirtual #143                // Method net/minecraft/client/model/ModelBiped.func_78086_a:(Lnet/minecraft/entity/EntityLivingBase;FFF)V
+      93: aload_0
+      94: aload         12
+      96: aload         11
+      98: invokevirtual #147                // Method setModelSlotVisible:(Lnet/minecraft/client/model/ModelBiped;Lcom/yuti/kidnapmod/extrainventory/ExtraBondageItemType;)V
+     101: aload_0
+     102: getfield      #52                 // Field renderer:Lnet/minecraft/client/renderer/entity/RenderLivingBase;
+     105: aload_0
+     106: aload_1
+     107: aload         10
+     109: aload         9
+     111: aload         11
+     113: aconst_null
+     114: invokespecial #151                // Method getItemRessource:(Lnet/minecraft/entity/player/EntityPlayer;Lcom/yuti/kidnapmod/extrainventory/IExtraBondageItem;Lnet/minecraft/item/ItemStack;Lcom/yuti/kidnapmod/extrainventory/ExtraBondageItemType;Ljava/lang/Object;)Lnet/minecraft/util/ResourceLocation;
+     117: invokevirtual #155                // Method net/minecraft/client/renderer/entity/RenderLivingBase.func_110776_a:(Lnet/minecraft/util/ResourceLocation;)V
+     120: aload_0
+     121: getfield      #46                 // Field colorR:F
+     124: aload_0
+     125: getfield      #48                 // Field colorG:F
+     128: aload_0
+     129: getfield      #50                 // Field colorB:F
+     132: aload_0
+     133: getfield      #44                 // Field alpha:F
+     136: invokestatic  #159                // Method net/minecraft/client/renderer/GlStateManager.func_179131_c:(FFFF)V
+     139: aload         12
+     141: aload_1
+     142: fload_2
+     143: fload_3
+     144: fload         5
+     146: fload         6
+     148: fload         7
+     150: fload         8
+     152: invokevirtual #163                // Method net/minecraft/client/model/ModelBiped.func_78088_a:(Lnet/minecraft/entity/Entity;FFFFFF)V
+     155: aload         9
+     157: invokevirtual #166                // Method net/minecraft/item/ItemStack.func_77962_s:()Z
+     160: ifeq          185
+     163: aload_0
+     164: getfield      #52                 // Field renderer:Lnet/minecraft/client/renderer/entity/RenderLivingBase;
+     167: aload_1
+     168: aload         12
+     170: fload_2
+     171: fload_3
+     172: fload         4
+     174: fload         5
+     176: fload         6
+     178: fload         7
+     180: fload         8
+     182: invokestatic  #170                // Method renderEnchantedGlint:(Lnet/minecraft/client/renderer/entity/RenderLivingBase;Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/client/model/ModelBase;FFFFFFF)V
+     185: return
+
+  private net.minecraft.util.ResourceLocation getItemRessource(net.minecraft.entity.player.EntityPlayer, com.yuti.kidnapmod.extrainventory.IExtraBondageItem, net.minecraft.item.ItemStack, com.yuti.kidnapmod.extrainventory.ExtraBondageItemType, java.lang.Object);
+    Code:
+       0: aload_2
+       1: aload_3
+       2: invokeinterface #181,  2          // InterfaceMethod com/yuti/kidnapmod/extrainventory/IExtraBondageItem.getExtraBondageMaterial:(Lnet/minecraft/item/ItemStack;)Lcom/yuti/kidnapmod/extrainventory/ExtraBondageMaterial;
+       7: astore        6
+       9: aload         6
+      11: invokevirtual #187                // Method com/yuti/kidnapmod/extrainventory/ExtraBondageMaterial.getDomain:()Ljava/lang/String;
+      14: astore        7
+      16: aload         6
+      18: invokevirtual #190                // Method com/yuti/kidnapmod/extrainventory/ExtraBondageMaterial.getLocation:()Ljava/lang/String;
+      21: astore        8
+      23: ldc           #192                // String %s:textures/models/kidnapstuff/%s.png
+      25: iconst_2
+      26: anewarray     #5                  // class java/lang/Object
+      29: dup
+      30: iconst_0
+      31: aload         7
+      33: aastore
+      34: dup
+      35: iconst_1
+      36: aload         8
+      38: aastore
+      39: invokestatic  #198                // Method java/lang/String.format:(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;
+      42: astore        9
+      44: getstatic     #200                // Field ITEMS_TEXTURE_RES_MAP:Ljava/util/Map;
+      47: aload         9
+      49: invokeinterface #206,  2          // InterfaceMethod java/util/Map.get:(Ljava/lang/Object;)Ljava/lang/Object;
+      54: checkcast     #208                // class net/minecraft/util/ResourceLocation
+      57: astore        10
+      59: aload         10
+      61: ifnonnull     88
+      64: new           #208                // class net/minecraft/util/ResourceLocation
+      67: dup
+      68: aload         9
+      70: invokespecial #211                // Method net/minecraft/util/ResourceLocation."<init>":(Ljava/lang/String;)V
+      73: astore        10
+      75: getstatic     #200                // Field ITEMS_TEXTURE_RES_MAP:Ljava/util/Map;
+      78: aload         9
+      80: aload         10
+      82: invokeinterface #215,  3          // InterfaceMethod java/util/Map.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+      87: pop
+      88: aload         10
+      90: areturn
+
+  public boolean func_177142_b();
+    Code:
+       0: iconst_0
+       1: ireturn
+
+  protected void initArmor();
+    Code:
+       0: aload_0
+       1: new           #135                // class net/minecraft/client/model/ModelBiped
+       4: dup
+       5: fconst_1
+       6: invokespecial #231                // Method net/minecraft/client/model/ModelBiped."<init>":(F)V
+       9: putfield      #123                // Field modelArmor:Lnet/minecraft/client/model/ModelBiped;
+      12: return
+
+  protected void setModelSlotVisible(net.minecraft.client.model.ModelBiped, com.yuti.kidnapmod.extrainventory.ExtraBondageItemType);
+    Code:
+       0: aload_0
+       1: aload_1
+       2: invokevirtual #235                // Method setModelVisible:(Lnet/minecraft/client/model/ModelBiped;)V
+       5: getstatic     #239                // Field com/yuti/kidnapmod/models/layers/ExtraBondageItemRenderLayer$1.$SwitchMap$com$yuti$kidnapmod$extrainventory$ExtraBondageItemType:[I
+       8: aload_2
+       9: invokevirtual #242                // Method com/yuti/kidnapmod/extrainventory/ExtraBondageItemType.ordinal:()I
+      12: iaload
+      13: tableswitch   { // 1 to 5
+                     1: 48
+                     2: 67
+                     3: 110
+                     4: 129
+                     5: 148
+               default: 172
+          }
+      48: aload_1
+      49: getfield      #246                // Field net/minecraft/client/model/ModelBiped.field_78116_c:Lnet/minecraft/client/model/ModelRenderer;
+      52: iconst_1
+      53: putfield      #252                // Field net/minecraft/client/model/ModelRenderer.field_78806_j:Z
+      56: aload_1
+      57: getfield      #255                // Field net/minecraft/client/model/ModelBiped.field_178720_f:Lnet/minecraft/client/model/ModelRenderer;
+      60: iconst_1
+      61: putfield      #252                // Field net/minecraft/client/model/ModelRenderer.field_78806_j:Z
+      64: goto          172
+      67: aload_1
+      68: getfield      #258                // Field net/minecraft/client/model/ModelBiped.field_78115_e:Lnet/minecraft/client/model/ModelRenderer;
+      71: iconst_1
+      72: putfield      #252                // Field net/minecraft/client/model/ModelRenderer.field_78806_j:Z
+      75: aload_1
+      76: getfield      #261                // Field net/minecraft/client/model/ModelBiped.field_178723_h:Lnet/minecraft/client/model/ModelRenderer;
+      79: iconst_1
+      80: putfield      #252                // Field net/minecraft/client/model/ModelRenderer.field_78806_j:Z
+      83: aload_1
+      84: getfield      #264                // Field net/minecraft/client/model/ModelBiped.field_178724_i:Lnet/minecraft/client/model/ModelRenderer;
+      87: iconst_1
+      88: putfield      #252                // Field net/minecraft/client/model/ModelRenderer.field_78806_j:Z
+      91: aload_1
+      92: getfield      #267                // Field net/minecraft/client/model/ModelBiped.field_178721_j:Lnet/minecraft/client/model/ModelRenderer;
+      95: iconst_1
+      96: putfield      #252                // Field net/minecraft/client/model/ModelRenderer.field_78806_j:Z
+      99: aload_1
+     100: getfield      #270                // Field net/minecraft/client/model/ModelBiped.field_178722_k:Lnet/minecraft/client/model/ModelRenderer;
+     103: iconst_1
+     104: putfield      #252                // Field net/minecraft/client/model/ModelRenderer.field_78806_j:Z
+     107: goto          172
+     110: aload_1
+     111: getfield      #246                // Field net/minecraft/client/model/ModelBiped.field_78116_c:Lnet/minecraft/client/model/ModelRenderer;
+     114: iconst_1
+     115: putfield      #252                // Field net/minecraft/client/model/ModelRenderer.field_78806_j:Z
+     118: aload_1
+     119: getfield      #255                // Field net/minecraft/client/model/ModelBiped.field_178720_f:Lnet/minecraft/client/model/ModelRenderer;
+     122: iconst_1
+     123: putfield      #252                // Field net/minecraft/client/model/ModelRenderer.field_78806_j:Z
+     126: goto          172
+     129: aload_1
+     130: getfield      #246                // Field net/minecraft/client/model/ModelBiped.field_78116_c:Lnet/minecraft/client/model/ModelRenderer;
+     133: iconst_1
+     134: putfield      #252                // Field net/minecraft/client/model/ModelRenderer.field_78806_j:Z
+     137: aload_1
+     138: getfield      #255                // Field net/minecraft/client/model/ModelBiped.field_178720_f:Lnet/minecraft/client/model/ModelRenderer;
+     141: iconst_1
+     142: putfield      #252                // Field net/minecraft/client/model/ModelRenderer.field_78806_j:Z
+     145: goto          172
+     148: aload_1
+     149: getfield      #246                // Field net/minecraft/client/model/ModelBiped.field_78116_c:Lnet/minecraft/client/model/ModelRenderer;
+     152: iconst_1
+     153: putfield      #252                // Field net/minecraft/client/model/ModelRenderer.field_78806_j:Z
+     156: aload_1
+     157: getfield      #255                // Field net/minecraft/client/model/ModelBiped.field_178720_f:Lnet/minecraft/client/model/ModelRenderer;
+     160: iconst_1
+     161: putfield      #252                // Field net/minecraft/client/model/ModelRenderer.field_78806_j:Z
+     164: aload_1
+     165: getfield      #258                // Field net/minecraft/client/model/ModelBiped.field_78115_e:Lnet/minecraft/client/model/ModelRenderer;
+     168: iconst_1
+     169: putfield      #252                // Field net/minecraft/client/model/ModelRenderer.field_78806_j:Z
+     172: return
+
+  protected void setModelVisible(net.minecraft.client.model.ModelBiped);
+    Code:
+       0: aload_1
+       1: iconst_0
+       2: invokevirtual #275                // Method net/minecraft/client/model/ModelBiped.func_178719_a:(Z)V
+       5: return
+
+  protected net.minecraft.client.model.ModelBiped getBondageModel(net.minecraft.entity.player.EntityPlayer, net.minecraft.item.ItemStack, com.yuti.kidnapmod.extrainventory.ExtraBondageItemType, net.minecraft.client.model.ModelBiped);
+    Code:
+       0: aload_2
+       1: ifnull        50
+       4: aload_2
+       5: invokevirtual #279                // Method net/minecraft/item/ItemStack.func_190926_b:()Z
+       8: ifne          50
+      11: aload_2
+      12: invokevirtual #111                // Method net/minecraft/item/ItemStack.func_77973_b:()Lnet/minecraft/item/Item;
+      15: astore        5
+      17: aload         5
+      19: ifnull        50
+      22: aload         5
+      24: instanceof    #113                // class com/yuti/kidnapmod/extrainventory/IExtraBondageItem
+      27: ifeq          50
+      30: aload         5
+      32: checkcast     #113                // class com/yuti/kidnapmod/extrainventory/IExtraBondageItem
+      35: astore        6
+      37: aload         6
+      39: aload_1
+      40: aload_2
+      41: aload_3
+      42: aload         4
+      44: invokeinterface #282,  5          // InterfaceMethod com/yuti/kidnapmod/extrainventory/IExtraBondageItem.getBondageModel:(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/item/ItemStack;Lcom/yuti/kidnapmod/extrainventory/ExtraBondageItemType;Lnet/minecraft/client/model/ModelBiped;)Lnet/minecraft/client/model/ModelBiped;
+      49: areturn
+      50: aconst_null
+      51: areturn
+
+  public static void renderEnchantedGlint(net.minecraft.client.renderer.entity.RenderLivingBase<?>, net.minecraft.entity.EntityLivingBase, net.minecraft.client.model.ModelBase, float, float, float, float, float, float, float);
+    Code:
+       0: aload_1
+       1: getfield      #292                // Field net/minecraft/entity/EntityLivingBase.field_70173_aa:I
+       4: i2f
+       5: fload         5
+       7: fadd
+       8: fstore        10
+      10: aload_0
+      11: getstatic     #294                // Field ENCHANTED_ITEM_GLINT_RES:Lnet/minecraft/util/ResourceLocation;
+      14: invokevirtual #155                // Method net/minecraft/client/renderer/entity/RenderLivingBase.func_110776_a:(Lnet/minecraft/util/ResourceLocation;)V
+      17: invokestatic  #300                // Method net/minecraft/client/Minecraft.func_71410_x:()Lnet/minecraft/client/Minecraft;
+      20: getfield      #304                // Field net/minecraft/client/Minecraft.field_71460_t:Lnet/minecraft/client/renderer/EntityRenderer;
+      23: iconst_1
+      24: invokevirtual #309                // Method net/minecraft/client/renderer/EntityRenderer.func_191514_d:(Z)V
+      27: invokestatic  #312                // Method net/minecraft/client/renderer/GlStateManager.func_179147_l:()V
+      30: sipush        514
+      33: invokestatic  #316                // Method net/minecraft/client/renderer/GlStateManager.func_179143_c:(I)V
+      36: iconst_0
+      37: invokestatic  #319                // Method net/minecraft/client/renderer/GlStateManager.func_179132_a:(Z)V
+      40: ldc_w         #320                // float 0.5f
+      43: ldc_w         #320                // float 0.5f
+      46: ldc_w         #320                // float 0.5f
+      49: fconst_1
+      50: invokestatic  #159                // Method net/minecraft/client/renderer/GlStateManager.func_179131_c:(FFFF)V
+      53: iconst_0
+      54: istore        11
+      56: iload         11
+      58: iconst_2
+      59: if_icmpge     185
+      62: invokestatic  #323                // Method net/minecraft/client/renderer/GlStateManager.func_179140_f:()V
+      65: getstatic     #327                // Field net/minecraft/client/renderer/GlStateManager$SourceFactor.SRC_COLOR:Lnet/minecraft/client/renderer/GlStateManager$SourceFactor;
+      68: getstatic     #331                // Field net/minecraft/client/renderer/GlStateManager$DestFactor.ONE:Lnet/minecraft/client/renderer/GlStateManager$DestFactor;
+      71: invokestatic  #335                // Method net/minecraft/client/renderer/GlStateManager.func_187401_a:(Lnet/minecraft/client/renderer/GlStateManager$SourceFactor;Lnet/minecraft/client/renderer/GlStateManager$DestFactor;)V
+      74: ldc_w         #336                // float 0.38f
+      77: ldc_w         #337                // float 0.19f
+      80: ldc_w         #338                // float 0.608f
+      83: fconst_1
+      84: invokestatic  #159                // Method net/minecraft/client/renderer/GlStateManager.func_179131_c:(FFFF)V
+      87: sipush        5890
+      90: invokestatic  #341                // Method net/minecraft/client/renderer/GlStateManager.func_179128_n:(I)V
+      93: invokestatic  #344                // Method net/minecraft/client/renderer/GlStateManager.func_179096_D:()V
+      96: ldc_w         #345                // float 0.33333334f
+      99: ldc_w         #345                // float 0.33333334f
+     102: ldc_w         #345                // float 0.33333334f
+     105: invokestatic  #349                // Method net/minecraft/client/renderer/GlStateManager.func_179152_a:(FFF)V
+     108: ldc_w         #350                // float 30.0f
+     111: iload         11
+     113: i2f
+     114: ldc_w         #351                // float 60.0f
+     117: fmul
+     118: fsub
+     119: fconst_0
+     120: fconst_0
+     121: fconst_1
+     122: invokestatic  #354                // Method net/minecraft/client/renderer/GlStateManager.func_179114_b:(FFFF)V
+     125: fconst_0
+     126: fload         10
+     128: ldc_w         #355                // float 0.001f
+     131: iload         11
+     133: i2f
+     134: ldc_w         #356                // float 0.003f
+     137: fmul
+     138: fadd
+     139: fmul
+     140: ldc_w         #357                // float 20.0f
+     143: fmul
+     144: fconst_0
+     145: invokestatic  #360                // Method net/minecraft/client/renderer/GlStateManager.func_179109_b:(FFF)V
+     148: sipush        5888
+     151: invokestatic  #341                // Method net/minecraft/client/renderer/GlStateManager.func_179128_n:(I)V
+     154: aload_2
+     155: aload_1
+     156: fload_3
+     157: fload         4
+     159: fload         6
+     161: fload         7
+     163: fload         8
+     165: fload         9
+     167: invokevirtual #363                // Method net/minecraft/client/model/ModelBase.func_78088_a:(Lnet/minecraft/entity/Entity;FFFFFF)V
+     170: getstatic     #365                // Field net/minecraft/client/renderer/GlStateManager$SourceFactor.ONE:Lnet/minecraft/client/renderer/GlStateManager$SourceFactor;
+     173: getstatic     #368                // Field net/minecraft/client/renderer/GlStateManager$DestFactor.ZERO:Lnet/minecraft/client/renderer/GlStateManager$DestFactor;
+     176: invokestatic  #335                // Method net/minecraft/client/renderer/GlStateManager.func_187401_a:(Lnet/minecraft/client/renderer/GlStateManager$SourceFactor;Lnet/minecraft/client/renderer/GlStateManager$DestFactor;)V
+     179: iinc          11, 1
+     182: goto          56
+     185: sipush        5890
+     188: invokestatic  #341                // Method net/minecraft/client/renderer/GlStateManager.func_179128_n:(I)V
+     191: invokestatic  #344                // Method net/minecraft/client/renderer/GlStateManager.func_179096_D:()V
+     194: sipush        5888
+     197: invokestatic  #341                // Method net/minecraft/client/renderer/GlStateManager.func_179128_n:(I)V
+     200: invokestatic  #371                // Method net/minecraft/client/renderer/GlStateManager.func_179145_e:()V
+     203: iconst_1
+     204: invokestatic  #319                // Method net/minecraft/client/renderer/GlStateManager.func_179132_a:(Z)V
+     207: sipush        515
+     210: invokestatic  #316                // Method net/minecraft/client/renderer/GlStateManager.func_179143_c:(I)V
+     213: invokestatic  #374                // Method net/minecraft/client/renderer/GlStateManager.func_179084_k:()V
+     216: invokestatic  #300                // Method net/minecraft/client/Minecraft.func_71410_x:()Lnet/minecraft/client/Minecraft;
+     219: getfield      #304                // Field net/minecraft/client/Minecraft.field_71460_t:Lnet/minecraft/client/renderer/EntityRenderer;
+     222: iconst_0
+     223: invokevirtual #309                // Method net/minecraft/client/renderer/EntityRenderer.func_191514_d:(Z)V
+     226: return
+
+  public void func_177141_a(net.minecraft.entity.EntityLivingBase, float, float, float, float, float, float, float);
+    Code:
+       0: aload_0
+       1: aload_1
+       2: checkcast     #68                 // class net/minecraft/entity/player/EntityPlayer
+       5: fload_2
+       6: fload_3
+       7: fload         4
+       9: fload         5
+      11: fload         6
+      13: fload         7
+      15: fload         8
+      17: invokevirtual #390                // Method doRenderLayer:(Lnet/minecraft/entity/player/EntityPlayer;FFFFFFF)V
+      20: return
+
+  static {};
+    Code:
+       0: new           #208                // class net/minecraft/util/ResourceLocation
+       3: dup
+       4: ldc_w         #393                // String textures/misc/enchanted_item_glint.png
+       7: invokespecial #211                // Method net/minecraft/util/ResourceLocation."<init>":(Ljava/lang/String;)V
+      10: putstatic     #294                // Field ENCHANTED_ITEM_GLINT_RES:Lnet/minecraft/util/ResourceLocation;
+      13: invokestatic  #399                // Method com/google/common/collect/Maps.newHashMap:()Ljava/util/HashMap;
+      16: putstatic     #200                // Field ITEMS_TEXTURE_RES_MAP:Ljava/util/Map;
+      19: return
+}
