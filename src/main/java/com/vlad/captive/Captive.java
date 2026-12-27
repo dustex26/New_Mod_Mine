@@ -39,7 +39,8 @@ public class Captive {
     public static final DeferredItem<BindItem> ROPE = ITEMS.registerItem("rope", p -> new BindItem(p, false));
     public static final DeferredItem<BindItem> TAPE = ITEMS.registerItem("tape", p -> new BindItem(p, true));
     // Надеваются на связанного игрока, чтобы это было видно на скине
-    public static final DeferredItem<Item> GAG = ITEMS.registerItem("gag_worn", p -> new Item(worn(p, EquipmentSlot.HEAD, "gag", null)));
+    public static final DeferredItem<Item> GAG = ITEMS.registerItem("gag_worn", p -> new Item(worn(p, EquipmentSlot.HEAD, "gag", "gag")));
+    public static final DeferredItem<Item> GAG2 = ITEMS.registerItem("gag_worn2", p -> new Item(worn(p, EquipmentSlot.HEAD, "gag2", "gag")));
     public static final DeferredItem<Item> HAND = ITEMS.registerItem("hand_worn", p -> new Item(worn(p, EquipmentSlot.HEAD, "hand", "hand")));
     public static final DeferredItem<Item> BLIND = ITEMS.registerItem("blind_worn", p -> new Item(worn(p, EquipmentSlot.HEAD, "blind", "blind")));
     public static final DeferredItem<Item> CLOTH = ITEMS.registerItem("cloth", Item::new);
@@ -54,7 +55,7 @@ public class Captive {
     }
 
     static boolean isWorn(ItemStack s) {
-        return s.is(GAG.get()) || s.is(ROPES.get()) || s.is(HAND.get()) || s.is(BLIND.get()) || s.is(CLOTH_WORN.get());
+        return s.is(GAG.get()) || s.is(GAG2.get()) || s.is(ROPES.get()) || s.is(HAND.get()) || s.is(BLIND.get()) || s.is(CLOTH_WORN.get());
     }
 
     static void strip(Player p) {
@@ -117,6 +118,7 @@ public class Captive {
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         CaptorEntity girl = CAPTOR.get().create(level, EntitySpawnReason.EVENT);
         if (girl == null) return;
+        girl.setVariant(p.getRandom().nextInt(4));
         girl.setPos(x + 0.5, y, z + 0.5);
         level.addFreshEntity(girl);
     }
