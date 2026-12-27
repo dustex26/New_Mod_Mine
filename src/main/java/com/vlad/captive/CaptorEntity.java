@@ -583,6 +583,7 @@ public class CaptorEntity extends PathfinderMob {
     private void sleepCloth(ServerLevel level, ServerPlayer p, Vec3 s) {
         int t = ++clothTime;
         if (t == 1) {
+            eventTime = 0; event(0); leading(false);
             setItemSlot(EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(Captive.CLOTH.get()));
             p.teleportTo(level, s.x, s.y, s.z, Set.of(), 0F, 0F, true);
             say("Кажется, кому-то пора спать...");
@@ -597,7 +598,6 @@ public class CaptorEntity extends PathfinderMob {
         } else {
             cover(true);
             standBehind(p);
-            gag(2);
             wear(p, EquipmentSlot.HEAD, Captive.CLOTH_WORN.get());
             if (t == 141) {
                 level.playSound(null, p.blockPosition(), SoundEvents.WOOL_PLACE, SoundSource.HOSTILE, 1F, 0.7F);
@@ -626,13 +626,12 @@ public class CaptorEntity extends PathfinderMob {
         guard = 100;
         noise = muzzle = clothTime = 0;
         postEventCooldown = 400;
-        eventTime = 60; event(7); cover(true);
         setItemSlot(EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack.EMPTY);
+        cover(false);
         p.removeEffect(MobEffects.BLINDNESS);
         p.removeEffect(MobEffects.DARKNESS);
         wear(p, EquipmentSlot.HEAD, Captive.BLIND.get());
-        gag(3);
-        say("Выспался? Проверим, что всё держит.");
+        say("Выспался? Теперь сиди тихо.");
         p.displayClientMessage(Component.literal("Ты очнулся у столба с завязанными глазами. Мычи (N), когда она уходит!"), false);
     }
 
