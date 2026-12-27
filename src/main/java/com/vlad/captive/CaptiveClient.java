@@ -27,16 +27,6 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.common.NeoForge;
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.client.renderer.entity.player.AvatarRenderer;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.entity.player.PlayerModelType;
-import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 
 @Mod(value = Captive.ID, dist = Dist.CLIENT)
@@ -49,12 +39,6 @@ public class CaptiveClient {
     };
     private static final ResourceLocation ROPES_OVERLAY = ResourceLocation.fromNamespaceAndPath(Captive.ID, "textures/misc/ropes.png");
     private static final ModelLayerLocation GIRL_LAYER = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(Captive.ID, "girl"), "main");
-    private static final ModelLayerLocation WEAR_LAYER = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(Captive.ID, "wear"), "main");
-    private static final ResourceLocation WEAR_TEX = ResourceLocation.fromNamespaceAndPath(Captive.ID, "textures/entity/wear.png");
-
-    // Что надето на локальном игроке (одиночная игра) — для плоского wear-слоя
-    static int wearGag;
-    static boolean wearBlind, wearRopes;
 
     private static final KeyMapping MUMBLE = new KeyMapping("key.captive.mumble", GLFW.GLFW_KEY_N, KeyMapping.Category.MISC);
 
@@ -66,24 +50,7 @@ public class CaptiveClient {
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             while (MUMBLE.consumeClick()) ClientPacketDistributor.sendToServer(new Mumble());
         });
-        bus.addListener((EntityRenderersEvent.RegisterLayerDefinitions e) -> {
-            e.registerLayerDefinition(GIRL_LAYER, CaptiveClient::girlLayer);
-            e.registerLayerDefinition(WEAR_LAYER, WearModel::createLayer);
-        });
-        bus.addListener((EntityRenderersEvent.AddLayers e) -> {
-            for (PlayerModelType type : e.getSkins()) {
-                AvatarRenderer<AbstractClientPlayer> renderer = e.getPlayerRenderer(type);
-                if (renderer != null) renderer.addLayer(new WearLayer(renderer, new WearModel(e.getEntityModels().bakeLayer(WEAR_LAYER))));
-            }
-        });
-        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null) return;
-            ItemStack head = mc.player.getItemBySlot(EquipmentSlot.HEAD);
-            wearGag = head.is(Captive.GAG2.get()) ? 4 : head.is(Captive.GAG.get()) ? 3 : head.is(Captive.HAND.get()) ? 1 : head.is(Captive.CLOTH_WORN.get()) ? 2 : 0;
-            wearBlind = head.is(Captive.BLIND.get());
-            wearRopes = mc.player.getItemBySlot(EquipmentSlot.CHEST).is(Captive.ROPES.get());
-        });
+        bus.addListener((EntityRenderersEvent.RegisterLayerDefinitions e) -> e.registerLayerDefinition(GIRL_LAYER, CaptiveClient::girlLayer));
         bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(Captive.CAPTOR.get(),
             ctx -> new HumanoidMobRenderer<CaptorEntity, State, Model>(ctx, new Model(ctx.bakeLayer(GIRL_LAYER)), 0.5F) {
                 @Override
@@ -185,77 +152,6 @@ public class CaptiveClient {
                 rightArm.xRot = -0.9F;
                 rightArm.yRot = -0.2F;
             }
-        }
-    }
-
-    // Плоские декали снаряжения поверх модели игрока (без надувания, как в референсе)
-    static class WearModel extends EntityModel<AvatarRenderState> {
-        final ModelPart head, body;
-        final ModelPart piece, wrap, blind, palm, f1, f2, f3, thumb, cloth, knot, strap, rope1, rope2, rope3;
-
-        WearModel(ModelPart root) {
-            super(root);
-            head = root.getChild("head");
-            body = root.getChild("body");
-            piece = head.getChild("piece");
-            wrap = head.getChild("wrap");
-            blind = head.getChild("blind");
-            palm = head.getChild("palm");
-            f1 = head.getChild("f1");
-            f2 = head.getChild("f2");
-            f3 = head.getChild("f3");
-            thumb = head.getChild("thumb");
-            cloth = head.getChild("cloth");
-            knot = head.getChild("knot");
-            strap = head.getChild("strap");
-            rope1 = body.getChild("rope1");
-            rope2 = body.getChild("rope2");
-            rope3 = body.getChild("rope3");
-        }
-
-        static LayerDefinition createLayer() {
-            MeshDefinition mesh = new MeshDefinition();
-            var root = mesh.getRoot();
-            var head = root.addOrReplaceChild("head", CubeListBuilder.create(), PartPose.ZERO);
-            head.addOrReplaceChild("piece", CubeListBuilder.create().texOffs(0, 0).addBox(-3, -2, -4.01F, 6, 2, 0), PartPose.ZERO);
-            head.addOrReplaceChild("wrap", CubeListBuilder.create().texOffs(0, 4).addBox(-4.02F, -2, -4.02F, 8.04F, 2, 8.04F), PartPose.ZERO);
-            head.addOrReplaceChild("blind", CubeListBuilder.create().texOffs(0, 16).addBox(-4.02F, -4, -4.02F, 8.04F, 2, 8.04F), PartPose.ZERO);
-            head.addOrReplaceChild("palm", CubeListBuilder.create().texOffs(32, 0).addBox(-3, -2, -4.3F, 6, 2, 0), PartPose.ZERO);
-            head.addOrReplaceChild("f1", CubeListBuilder.create().texOffs(44, 0).addBox(-3, -4, -4.3F, 1, 2, 0), PartPose.ZERO);
-            head.addOrReplaceChild("f2", CubeListBuilder.create().texOffs(46, 0).addBox(-1, -4, -4.3F, 1, 2, 0), PartPose.ZERO);
-            head.addOrReplaceChild("f3", CubeListBuilder.create().texOffs(48, 0).addBox(1, -4, -4.3F, 1, 2, 0), PartPose.ZERO);
-            head.addOrReplaceChild("thumb", CubeListBuilder.create().texOffs(50, 0).addBox(2, -2, -4.3F, 1, 2, 0), PartPose.ZERO);
-            head.addOrReplaceChild("cloth", CubeListBuilder.create().texOffs(32, 4).addBox(-3, -3, -4.2F, 6, 3, 0), PartPose.ZERO);
-            head.addOrReplaceChild("knot", CubeListBuilder.create().texOffs(44, 4).addBox(-1, -2, 4F, 2, 2, 0), PartPose.ZERO);
-            head.addOrReplaceChild("strap", CubeListBuilder.create().texOffs(0, 28).addBox(-4.02F, -2, -4.02F, 8.04F, 1, 8.04F), PartPose.ZERO);
-            var body = root.addOrReplaceChild("body", CubeListBuilder.create(), PartPose.ZERO);
-            body.addOrReplaceChild("rope1", CubeListBuilder.create().texOffs(0, 40).addBox(-4.02F, 2, -2.02F, 8.04F, 1, 4.04F), PartPose.ZERO);
-            body.addOrReplaceChild("rope2", CubeListBuilder.create().texOffs(0, 46).addBox(-4.02F, 5, -2.02F, 8.04F, 1, 4.04F), PartPose.ZERO);
-            body.addOrReplaceChild("rope3", CubeListBuilder.create().texOffs(0, 52).addBox(-4.02F, 8, -2.02F, 8.04F, 1, 4.04F), PartPose.ZERO);
-            return LayerDefinition.create(mesh, 64, 64);
-        }
-    }
-
-    static class WearLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
-        private final WearModel model;
-
-        WearLayer(AvatarRenderer<AbstractClientPlayer> renderer, WearModel model) {
-            super(renderer);
-            this.model = model;
-        }
-
-        @Override
-        public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state, float netHeadYaw, float headPitch) {
-            model.piece.visible = wearGag == 3 || wearBlind;
-            model.wrap.visible = wearGag == 4;
-            model.blind.visible = wearBlind;
-            model.palm.visible = model.f1.visible = model.f2.visible = model.f3.visible = model.thumb.visible = wearGag == 1;
-            model.cloth.visible = model.knot.visible = wearGag == 2;
-            model.strap.visible = wearGag == 2;
-            model.rope1.visible = model.rope2.visible = model.rope3.visible = wearRopes;
-            model.head.yRot = netHeadYaw * Mth.DEG_TO_RAD;
-            model.head.xRot = headPitch * Mth.DEG_TO_RAD;
-            collector.submitModel(model, state, poseStack, getParentModel().renderType(WEAR_TEX), light, OverlayTexture.NO_OVERLAY, -1, null);
         }
     }
 }
