@@ -35,6 +35,7 @@ public class CaptorEntity extends PathfinderMob {
     private static final Map<UUID, CaptorEntity> HELD = new HashMap<>();
     private static final ResourceLocation BOUND = ResourceLocation.fromNamespaceAndPath(Captive.ID, "bound");
     private static final String[] LINES = {"Тссс...", "Молчи.", "Be quiet!", "Shut up!", "Будешь мычать, заклею ещё слой", "Никто тебя не услышит", "Ни звука, или вставлю кляп потуже"};
+    private static final String[] THREATS = {"Затолкаю кляп поглубже.", "Заклею рот надёжнее.", "Ещё слой — и ни звука.", "Будешь мычать — замотаю всю голову.", "Тише. Или лента будет плотнее.", "Мммф? Сейчас сделаем потуже.", "Не кричи. Никто не услышит."};
 
     public static final String[] NAMES = {"Мила", "Соня", "Ника", "Алиса"};
     private static final ChatFormatting[] COLORS = {ChatFormatting.LIGHT_PURPLE, ChatFormatting.WHITE, ChatFormatting.AQUA, ChatFormatting.DARK_PURPLE};
@@ -147,7 +148,7 @@ public class CaptorEntity extends PathfinderMob {
             say("Даже не думай. Обе руки — и ни звука.");
             return;
         }
-        say(hideTime > 0 ? "Тихо!! Тссс!" : "Молчи! Shut up!");
+        say(hideTime > 0 ? "Тихо!! Тссс!" : random.nextInt(3) == 0 ? THREATS[random.nextInt(THREATS.length)] : "Молчи! Shut up!");
     }
 
     boolean bind(boolean tape) {
@@ -467,7 +468,7 @@ public class CaptorEntity extends PathfinderMob {
                     if (mumbleRecent > 0 && getGag() < 4) {
                         gag(4); wearGag(p);
                         level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1F, 1.4F);
-                        say("Мычал? Держи ещё слой. Тише будет.");
+                        say("Мычал? " + THREATS[random.nextInt(THREATS.length)]);
                     } else say("Хорошо держит. Молодец.");
                 }
             }
@@ -497,7 +498,7 @@ public class CaptorEntity extends PathfinderMob {
                 if (t == 15) say("Тссс...");
             }
             case 9 -> { // намотка дополнительного слоя
-                if (t == 20 && getGag() < 4) { gag(4); wearGag(p); level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1F, 1.4F); say("Ещё слой. Для надёжности."); }
+                if (t == 20 && getGag() < 4) { gag(4); wearGag(p); level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1F, 1.4F); say("Будешь мычать — замотаю всю голову. Надёжнее."); }
             }
         }
         if (--eventTime == 0) { event(0); setPose(Pose.STANDING); cover(false); }
