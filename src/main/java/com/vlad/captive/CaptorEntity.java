@@ -36,6 +36,7 @@ public class CaptorEntity extends PathfinderMob {
     private static final ResourceLocation BOUND = ResourceLocation.fromNamespaceAndPath(Captive.ID, "bound");
     private static final String[] LINES = {"Тссс...", "Молчи.", "Be quiet!", "Shut up!", "Будешь мычать, заклею ещё слой", "Никто тебя не услышит", "Ни звука, или вставлю кляп потуже"};
     private static final String[] THREATS = {"Затолкаю кляп поглубже.", "Заклею рот надёжнее.", "Ещё слой — и ни звука.", "Будешь мычать — замотаю всю голову.", "Тише. Или лента будет плотнее.", "Мммф? Сейчас сделаем потуже.", "Не кричи. Никто не услышит."};
+    private static final String[] CLOTH_THREATS = {"Заткну тебя тряпкой. Она надёжнее.", "Скотч не держит? Заткну тряпкой.", "Тряпка глубже. Теперь ни звука.", "Мммф? Тряпка заткнёт тебя надёжнее.", "Заклею рот тряпкой. Помолчишь."};
 
     public static final String[] NAMES = {"Мила", "Соня", "Ника", "Алиса"};
     private static final ChatFormatting[] COLORS = {ChatFormatting.LIGHT_PURPLE, ChatFormatting.WHITE, ChatFormatting.AQUA, ChatFormatting.DARK_PURPLE};
@@ -112,7 +113,12 @@ public class CaptorEntity extends PathfinderMob {
         }
     }
 
-    private void wearGag(ServerPlayer p) { wear(p, EquipmentSlot.HEAD, getGag() >= 4 ? Captive.GAG2.get() : Captive.GAG.get()); }
+    // tape gag из kidnap после руки; cloth gag (надёжнее) если много мычит в убежище
+    private void wearGag(ServerPlayer p) {
+        if (getGag() >= 4) wear(p, EquipmentSlot.HEAD, Captive.knap("knap_cloth_white"));
+        else if (getGag() == 3) wear(p, EquipmentSlot.HEAD, Captive.knap("knap_tape_silver"));
+        else wear(p, EquipmentSlot.HEAD, Captive.HAND.get());
+    }
 
     // Приглушённость мычания зависит от того, чем и насколько плотно закрыт рот
     private void mumbleSound(Player p) {
@@ -245,6 +251,8 @@ public class CaptorEntity extends PathfinderMob {
         if (p != null) {
             p.removeEffect(MobEffects.BLINDNESS);
             p.removeEffect(MobEffects.DARKNESS);
+            if (Captive.isKnap(p.getItemBySlot(EquipmentSlot.HEAD))) p.setItemSlot(EquipmentSlot.HEAD, net.minecraft.world.item.ItemStack.EMPTY);
+            if (Captive.isKnap(p.getItemBySlot(EquipmentSlot.CHEST))) p.setItemSlot(EquipmentSlot.CHEST, net.minecraft.world.item.ItemStack.EMPTY);
         }
         cover(false);
         setPose(Pose.STANDING);
@@ -257,7 +265,7 @@ public class CaptorEntity extends PathfinderMob {
         p.setDeltaMovement(Vec3.ZERO);
         p.hurtMarked = true;
         wear(p, EquipmentSlot.HEAD, Captive.BLIND.get());
-        wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+        wear(p, EquipmentSlot.CHEST, Captive.knap("knap_ropes_white"));
         if (getGag() < 3) gag(3);
 
         // Верёвка от игрока к столбу — видно, что именно привязан
@@ -383,7 +391,7 @@ public class CaptorEntity extends PathfinderMob {
                 cover(false);
                 if (lair == null) buildLair(level);
                 wearGag(p);
-                wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+                wear(p, EquipmentSlot.CHEST, Captive.knap("knap_ropes_white"));
                 level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1F, 1.4F);
                 say("Всё. Теперь помолчишь.");
                 eventCooldown = 500;
@@ -411,7 +419,7 @@ public class CaptorEntity extends PathfinderMob {
         if (eventCooldown == 0) startMouthEvent(level, p);
 
         wearGag(p);
-        wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+        wear(p, EquipmentSlot.CHEST, Captive.knap("knap_ropes_white"));
         cover(false);
         setPose(Pose.STANDING);
         p.displayClientMessage(Component.literal("Связан и заклеен" + bar), true);
@@ -498,7 +506,7 @@ public class CaptorEntity extends PathfinderMob {
                 if (t == 15) say("Тссс...");
             }
             case 9 -> { // намотка дополнительного слоя
-                if (t == 20 && getGag() < 4) { gag(4); wearGag(p); level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1F, 1.4F); say("Будешь мычать — замотаю всю голову. Надёжнее."); }
+                if (t == 20 && getGag() < 4) { gag(4); wearGag(p); level.playSound(null, p.blockPosition(), SoundEvents.WOOL_PLACE, SoundSource.HOSTILE, 1F, 0.8F); say(CLOTH_THREATS[random.nextInt(CLOTH_THREATS.length)]); }
             }
         }
         if (--eventTime == 0) { event(0); setPose(Pose.STANDING); cover(false); }
@@ -508,7 +516,7 @@ public class CaptorEntity extends PathfinderMob {
         hideTime++;
         gag(1);
         wear(p, EquipmentSlot.HEAD, Captive.HAND.get());
-        wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+        wear(p, EquipmentSlot.CHEST, Captive.knap("knap_ropes_white"));
         cover(true);
         standBehind(p);
         setPose(hideTime <= 160 ? Pose.CROUCHING : Pose.STANDING);
@@ -553,7 +561,7 @@ public class CaptorEntity extends PathfinderMob {
         placeAt(s, 0, 1.6);
         gag(3);
         wearGag(p);
-        wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+        wear(p, EquipmentSlot.CHEST, Captive.knap("knap_ropes_white"));
         say("Вот мы и дома.");
     }
 
@@ -569,9 +577,15 @@ public class CaptorEntity extends PathfinderMob {
         p.setDeltaMovement(Vec3.ZERO);
         p.hurtMarked = true;
         getNavigation().stop();
-        wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+        wear(p, EquipmentSlot.CHEST, Captive.knap("knap_ropes_white"));
         if (clothTime > 0 || ++lairTime > 400) { sleepCloth(level, p, s); return; }
         wearGag(p);
+        if (getGag() == 3 && mumbleRecent >= 3) { // часто мычишь в убежище → меняет скотч на тряпку
+            gag(4);
+            wearGag(p);
+            level.playSound(null, p.blockPosition(), SoundEvents.WOOL_PLACE, SoundSource.HOSTILE, 1F, 0.8F);
+            say(CLOTH_THREATS[random.nextInt(CLOTH_THREATS.length)]);
+        }
         if (eventTime > 0) { mouthEvent(level, p); return; }
         if (eventCooldown > 0) eventCooldown--;
         if (waterCooldown > 0) waterCooldown--;

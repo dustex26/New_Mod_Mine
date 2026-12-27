@@ -49,6 +49,15 @@ public class Captive {
 
     // Предметы из kidnap-мода (все цвета tape/cloth/ropes), доступны в инвентаре
     public static final java.util.List<DeferredItem<Item>> KNAP = new java.util.ArrayList<>();
+    public static final java.util.Map<String, DeferredItem<Item>> KNAP_BY_NAME = new java.util.HashMap<>();
+
+    public static Item knap(String name) { return KNAP_BY_NAME.get(name).get(); }
+
+    private void regKnap(String name, KidnapItem.Kind kind) {
+        DeferredItem<Item> item = ITEMS.registerItem(name, p -> new KidnapItem(p, kind));
+        KNAP.add(item);
+        KNAP_BY_NAME.put(name, item);
+    }
     private static final String[] TAPE_COLORS = {"black", "blue", "brown", "caution", "clear", "clear_stuff", "cyan", "green", "light_blue", "lime", "magenta", "orange", "pink", "purple", "red", "silver", "white", "yellow"};
     private static final String[] CLOTH_COLORS = {"black", "blue", "brown", "cyan", "gray", "green", "light_blue", "lime", "magenta", "orange", "pink", "purple", "red", "silver", "yellow"};
     private static final String[] ROPES_COLORS = {"black", "blue", "cyan", "gray", "green", "light_blue", "lime", "magenta", "orange", "pink", "purple", "red", "silver", "white", "yellow"};
@@ -83,9 +92,9 @@ public class Captive {
             .build(ResourceKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(ID, "captor"))));
 
     public Captive(IEventBus bus) {
-        for (String c : TAPE_COLORS) KNAP.add(ITEMS.registerItem("knap_tape_" + c, p -> new KidnapItem(p, KidnapItem.Kind.TAPE)));
-        for (String c : CLOTH_COLORS) KNAP.add(ITEMS.registerItem("knap_cloth_" + c, p -> new KidnapItem(p, KidnapItem.Kind.CLOTH)));
-        for (String c : ROPES_COLORS) KNAP.add(ITEMS.registerItem("knap_ropes_" + c, p -> new KidnapItem(p, KidnapItem.Kind.ROPES)));
+        for (String c : TAPE_COLORS) regKnap("knap_tape_" + c, KidnapItem.Kind.TAPE);
+        for (String c : CLOTH_COLORS) regKnap("knap_cloth_" + c, KidnapItem.Kind.CLOTH);
+        for (String c : ROPES_COLORS) regKnap("knap_ropes_" + c, KidnapItem.Kind.ROPES);
         ITEMS.register(bus);
         ENTITIES.register(bus);
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(CAPTOR.get(), CaptorEntity.createMobAttributes()
