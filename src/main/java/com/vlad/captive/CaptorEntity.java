@@ -1,0 +1,497 @@
+package com.vlad.captive;
+
+import java.util.*;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.*;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+
+public class CaptorEntity extends PathfinderMob {
+    private static final Map<UUID, CaptorEntity> HELD = new HashMap<>();
+    private static final ResourceLocation BOUND = ResourceLocation.fromNamespaceAndPath(Captive.ID, "bound");
+    private static final String[] LINES = {"Тссс...", "Молчи.", "Be quiet!", "Shut up!", "Будешь мычать, заклею ещё слой", "Никто тебя не услышит", "Ни звука, или вставлю кляп потуже"};
+
+    private UUID captive;
+    private BlockPos lair;
+    private int struggle, cooldown, speechTime, dragTime;
+    private boolean lastLeft, onPost, away;
+    private int lairTime, clothTime, hideCooldown, guard, muzzle, lastMumble;
+    private boolean tied, gagged; // если игрок связал или заклеил её саму
+
+    private static final EntityDataAccessor<Boolean> COVERING =
+        SynchedEntityData.defineId(CaptorEntity.class, EntityDataSerializers.BOOLEAN);
+    private boolean taped;
+    private int handTime, hideTime, noise;
+    private boolean hiding, atLair;
+    private Vec3 flee = Vec3.ZERO;
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(COVERING, false);
+    }
+
+    public boolean isCovering() { return entityData.get(COVERING); }
+
+    private void cover(boolean value) { entityData.set(COVERING, value); }
+
+    // Пока зажимает рот, стоит вплотную и никого не толкает
+    @Override
+    public boolean isPushable() { return !isCovering() && super.isPushable(); }
+
+    @Override
+    protected void doPush(net.minecraft.world.entity.Entity other) { if (!isCovering()) super.doPush(other); }
+
+    @Override
+    public boolean isInWall() { return !isCovering() && super.isInWall(); }
+
+    public CaptorEntity(EntityType<? extends PathfinderMob> type, Level level) { super(type, level); }
+
+    @Override
+    protected void registerGoals() { goalSelector.addGoal(0, new FloatGoal(this)); }
+
+    static CaptorEntity holderOf(Player p) {
+        CaptorEntity c = HELD.get(p.getUUID());
+        return c != null && !c.isRemoved() && c.level() == p.level() ? c : null;
+    }
+
+    private void say(String text) {
+        setCustomName(Component.literal(gagged ? "Мммф!" : text));
+        setCustomNameVisible(true);
+        speechTime = 50;
+        if (captive != null && level().getPlayerByUUID(captive) instanceof ServerPlayer p) {
+            p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(text)));
+            p.connection.send(new ClientboundSetTitleTextPacket(Component.empty()));
+        }
+    }
+
+    void mumble(Player p) {
+        p.displayClientMessage(Component.literal("Мммф! Ммм!"), true);
+        if (onPost) {
+            if (tickCount - lastMumble < 20) return;
+            lastMumble = tickCount;
+        }
+        level().playSound(null, p.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.6F, 0.6F);
+        if (onPost) {
+            if (!away && distanceTo(p) < 2.5) { // рядом: зажимает рот и не даёт мычать
+                muzzle = 40; away = false; guard = 100;
+                noise = Math.max(0, noise - 15);
+                say("Даже не думай! Тссс!");
+            } else {
+                noise += 10;
+                if (random.nextInt(10) == 0) { away = false; guard = 100; say("Я всё слышу! Тихо там!"); }
+            }
+            return;
+        }
+        struggle = Math.max(0, struggle - 10);
+        noise++;
+        say(hideTime > 0 ? "Тихо!! Тссс!" : "Молчи! Shut up!");
+    }
+
+    boolean bind(boolean tape) {
+        if (captive != null || (tape ? gagged : tied)) return false;
+        if (tape) gagged = true; else tied = true;
+        getNavigation().stop();
+        say("Эй! Отпусти!");
+        return true;
+    }
+
+    @Override
+    protected InteractionResult mobInteract(Player p, InteractionHand hand) {
+        if ((tied || gagged) && p.getItemInHand(hand).isEmpty()) {
+            if (!level().isClientSide()) {
+                tied = gagged = false;
+                cooldown = 200;
+                say("Ещё увидимся...");
+            }
+            return InteractionResult.SUCCESS;
+        }
+        return super.mobInteract(p, hand);
+    }
+
+    @Override
+    protected void customServerAiStep(ServerLevel level) {
+        super.customServerAiStep(level);
+        if (speechTime > 0 && --speechTime == 0) setCustomName(null);
+        if (cooldown > 0) cooldown--;
+        if (tied) { getNavigation().stop(); setPose(Pose.STANDING); return; }
+        if (captive != null) { hold(level); return; }
+        setPose(Pose.STANDING);
+        if (cooldown > 0) return;
+        Player p = level.getNearestPlayer(this, 40);
+        if (p == null || p.isCreative() || p.isSpectator() || holderOf(p) != null) return;
+        Vec3 toMe = position().subtract(p.position()).normalize();
+        boolean seen = p.getLookAngle().dot(toMe) > 0.3 && p.hasLineOfSight(this);
+        if (!seen && distanceTo(p) < 12) { // крадётся со спины
+            setPose(Pose.CROUCHING);
+            Vec3 back = p.position().subtract(Vec3.directionFromRotation(0, p.getYRot()).scale(0.8));
+            getNavigation().moveTo(back.x, back.y, back.z, 0.8);
+        } else {
+            getNavigation().moveTo(p, 1.1);
+        }
+        if (distanceTo(p) < 1.6 && hasLineOfSight(p)) capture(level, (ServerPlayer) p);
+    }
+
+    private void capture(ServerLevel level, ServerPlayer p) {
+        captive = p.getUUID();
+        HELD.put(captive, this);
+        struggle = dragTime = handTime = hideTime = noise = 0;
+        taped = hiding = false;
+        setPose(Pose.STANDING);
+        cover(true);
+        modify(p, Attributes.MOVEMENT_SPEED, true);
+        modify(p, Attributes.JUMP_STRENGTH, true);
+        say("Тссс... не кричи.");
+    }
+
+    private static void modify(Player p, net.minecraft.core.Holder<Attribute> attribute, boolean add) {
+        AttributeInstance a = p.getAttribute(attribute);
+        if (a == null) return;
+        if (add) a.addOrUpdateTransientModifier(new AttributeModifier(BOUND, -0.95, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        else a.removeModifier(BOUND);
+    }
+
+    private static void wear(ServerPlayer p, EquipmentSlot slot, net.minecraft.world.item.Item item) {
+        var old = p.getItemBySlot(slot);
+        if (old.is(item)) return;
+        if (!old.isEmpty() && !Captive.isWorn(old)) p.getInventory().placeItemBackInInventory(old.copy()); // свою броню не теряешь
+        p.setItemSlot(slot, new net.minecraft.world.item.ItemStack(item));
+    }
+
+    private void release() {
+        if (captive == null) return;
+        HELD.remove(captive);
+        Player p = level().getPlayerByUUID(captive);
+        if (p != null) {
+            modify(p, Attributes.MOVEMENT_SPEED, false);
+            modify(p, Attributes.JUMP_STRENGTH, false);
+            Captive.strip(p);
+        }
+        captive = null;
+        onPost = away = atLair = false;
+        hideTime = 0;
+        lairTime = clothTime = muzzle = 0;
+        setItemSlot(EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack.EMPTY);
+        if (p != null) {
+            p.removeEffect(MobEffects.BLINDNESS);
+            p.removeEffect(MobEffects.DARKNESS);
+        }
+        hiding = false;
+        cover(false);
+        setPose(Pose.STANDING);
+        cooldown = 200; // 10 секунд на побег
+    }
+
+    private void post(ServerLevel level, ServerPlayer p) {
+        Vec3 spot = new Vec3(lair.getX() + 0.5, lair.getY(), lair.getZ() - 0.5);
+        if (p.position().distanceToSqr(spot) > 0.16) p.teleportTo(spot.x, spot.y, spot.z);
+        p.setDeltaMovement(Vec3.ZERO);
+        p.hurtMarked = true;
+        wear(p, EquipmentSlot.HEAD, Captive.BLIND.get());
+        wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+
+        if (--guard <= 0) { // то уходит, то возвращается
+            away = !away;
+            guard = away ? 160 + random.nextInt(120) : 100;
+            p.displayClientMessage(Component.literal(away ? "*шаги удаляются...*" : "*шаги приближаются...*"), false);
+            level.playSound(null, p.blockPosition(), SoundEvents.WOOD_STEP, SoundSource.HOSTILE, 1F, 0.8F);
+        }
+        if (muzzle > 0) {
+            muzzle--;
+            getNavigation().stop();
+            setPos(spot.x, spot.y, spot.z + 0.55);
+            setYRot(180); setYBodyRot(180); setYHeadRot(180);
+        } else if (tickCount % 10 == 0) {
+            getNavigation().moveTo(spot.x, spot.y, spot.z + (away ? 8 : 1.3), 0.8);
+        }
+        cover(muzzle > 0);
+
+        if (tickCount % 20 == 0 && noise > 0) noise--;
+        int bars = Math.min(20, noise / 5);
+        p.displayClientMessage(Component.literal("N — мычать. Услышат: [" + "|".repeat(bars) + ".".repeat(20 - bars) + "]"), true);
+        if (noise >= 100) {
+            release();
+            p.displayClientMessage(Component.literal("Тебя услышали и освободили! Она сбежала."), false);
+            discard();
+        }
+    }
+
+    // Встаёт за спиной и держит ладонь у рта
+    private void standBehind(Player p) {
+        Vec3 spot = p.position().subtract(Vec3.directionFromRotation(0, p.getYRot()).scale(0.45));
+        getNavigation().stop();
+        setDeltaMovement(Vec3.ZERO);
+        setPos(spot.x, spot.y, spot.z);
+        setYRot(p.getYRot());
+        setYBodyRot(p.getYRot());
+        setYHeadRot(p.getYRot());
+    }
+
+    private void hold(ServerLevel level) {
+        if (!(level.getPlayerByUUID(captive) instanceof ServerPlayer p) || !p.isAlive() || p.isCreative() || p.isSpectator()) {
+            release();
+            return;
+        }
+        if (onPost) { post(level, p); return; }
+        // Вырываться: быстро нажимать A и D по очереди
+        var input = p.getLastClientInput();
+        if (input.left() != input.right() && input.left() != lastLeft) {
+            lastLeft = input.left();
+            struggle += clothTime > 140 ? 1 : taped ? 3 : 5;
+        }
+        if (tickCount % 4 == 0 && struggle > 0) struggle--;
+        if (struggle >= 100) {
+            boolean early = !taped;
+            release();
+            if (early) cooldown = 100;
+            p.displayClientMessage(Component.literal("Ты вырвался! Беги!"), true);
+            say("Стой! Я всё равно заклею тебе рот!");
+            return;
+        }
+        String bar = " [" + "|".repeat(struggle / 5) + ".".repeat(20 - struggle / 5) + "] A/D";
+
+        if (!taped) { // этап 1: рука на рту, 8 секунд
+            wear(p, EquipmentSlot.HEAD, Captive.HAND.get()); // только ладонь
+            standBehind(p);
+            p.setDeltaMovement(0, p.getDeltaMovement().y, 0);
+            p.hurtMarked = true;
+            handTime++;
+            p.displayClientMessage(Component.literal("Рот зажат рукой " + (8 - handTime / 20) + "с" + bar), true);
+            if (handTime == 45) say("Тссс... тише, тише.");
+            if (handTime == 90) say("Не замолчишь, заклею тебе рот.");
+            if (handTime == 130) say("Сейчас вставлю тебе кляп...");
+            if (handTime >= 160) {
+                taped = true;
+                struggle = 0;
+                cover(false);
+                if (lair == null) buildLair(level);
+                wear(p, EquipmentSlot.HEAD, Captive.GAG.get());
+                wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+                level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1F, 1.4F);
+                say("Всё. Теперь помолчишь.");
+            }
+            return;
+        }
+        if (hideCooldown > 0) hideCooldown--;
+        if (atLair) { lairStage(level, p); return; }
+        if (hideTime == 0 && hideCooldown == 0 && tickCount % 10 == 0) {
+            var people = level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, getBoundingBox().inflate(12),
+                e -> e.getType() == EntityType.VILLAGER || e.getType() == EntityType.IRON_GOLEM
+                    || e.getType() == EntityType.WANDERING_TRADER);
+            if (!people.isEmpty()) {
+                Vec3 from = p.position().subtract(people.get(0).position());
+                flee = new Vec3(from.x, 0, from.z).normalize();
+                hideTime = 1;
+                noise = 0;
+                say("Тссс... замри. Там люди.");
+            }
+        }
+        if (hideTime > 0) { hide(level, p); return; }
+
+        wear(p, EquipmentSlot.HEAD, Captive.GAG.get());
+        wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+        cover(false);
+        setPose(Pose.STANDING);
+        p.displayClientMessage(Component.literal("Связан и заклеен" + bar), true);
+
+        // Рядом с логовом (или если долго идём) оба телепортируются внутрь
+        double dx = lair.getX() + 0.5 - getX(), dz = lair.getZ() + 0.5 - getZ();
+        if (dx * dx + dz * dz < 144 || ++dragTime > 300) { enterLair(level, p); return; }
+        if (tickCount % 10 == 0) getNavigation().moveTo(lair.getX() + 0.5, lair.getY(), lair.getZ() + 0.5, 0.8);
+
+        Vec3 pull = position().subtract(p.position());
+        double dist = pull.length();
+        if (dist > 8) {
+            p.teleportTo(getX(), getY(), getZ());
+        } else if (dist > 2.5) {
+            Vec3 v = pull.normalize().scale(0.3);
+            p.setDeltaMovement(v.x, pull.y > 0.5 ? 0.42 : p.getDeltaMovement().y, v.z);
+            p.hurtMarked = true;
+        }
+        if (tickCount % 2 == 0) { // верёвка
+            for (int i = 1; i < 8; i++) {
+                Vec3 point = p.position().add(pull.scale(i / 8.0));
+                level.sendParticles(new DustParticleOptions(0x8B5A2B, 0.6F), point.x, point.y + 1.0, point.z, 1, 0, 0, 0, 0);
+            }
+        }
+        if (tickCount % 70 == 0) say(LINES[random.nextInt(LINES.length)]);
+    }
+
+    // Прятки: 8 секунд стоит с ладонью на рту, потом уводит от людей
+    private void hide(ServerLevel level, ServerPlayer p) {
+        hideTime++;
+        wear(p, EquipmentSlot.HEAD, Captive.HAND.get()); // вместо ленты ладонь
+        wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+        cover(true);
+        standBehind(p);
+        setPose(hideTime <= 160 ? Pose.CROUCHING : Pose.STANDING);
+        double vy = p.getDeltaMovement().y;
+        if (hideTime <= 160) {
+            p.setDeltaMovement(0, vy, 0);
+        } else {
+            BlockPos ahead = BlockPos.containing(p.position().add(flee.scale(0.7)));
+            if (p.onGround() && !level.getBlockState(ahead).getCollisionShape(level, ahead).isEmpty()) vy = 0.42;
+            p.setDeltaMovement(flee.x * 0.12, vy, flee.z * 0.12);
+        }
+        p.hurtMarked = true;
+        if (hideTime == 50) say("Моя ладонь держит крепче любой ленты.");
+        if (hideTime == 110) say("Дыши носом. Медленно... вот так.");
+        if (hideTime == 165) say("А теперь пятимся. Шаг за шагом, и ни звука.");
+        if (hideTime == 225) say("Они тебя не услышали. Как жаль, правда?");
+        p.displayClientMessage(Component.literal("Зови на помощь (N): " + noise + "/8"), true);
+        if (noise >= 8) {
+            p.displayClientMessage(Component.literal("Тебя услышали! Она сбежала."), false);
+            discard();
+            return;
+        }
+        if (hideTime >= 260) {
+            hideCooldown = 600;
+            enterLair(level, p);
+            say("Ушли. Ладонь устала, а лента нет.");
+        }
+    }
+
+    private Vec3 spot() { return new Vec3(lair.getX() + 0.5, lair.getY(), lair.getZ() - 0.5); }
+
+    private void enterLair(ServerLevel level, ServerPlayer p) {
+        atLair = true;
+        lairTime = hideTime = 0;
+        getNavigation().stop();
+        cover(false);
+        setPose(Pose.STANDING);
+        p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 30, 0, false, false));
+        Vec3 s = spot();
+        p.teleportTo(level, s.x, s.y, s.z, Set.of(), 0F, 0F, true);
+        placeAt(s, 0, 1.6);
+        wear(p, EquipmentSlot.HEAD, Captive.GAG.get());
+        wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+        say("Вот мы и дома.");
+    }
+
+    // Ставит её вокруг точки: angle 0 — перед игроком, PI — за спиной
+    private void placeAt(Vec3 center, double angle, double radius) {
+        setPos(center.x + Math.sin(angle) * radius, center.y, center.z + Math.cos(angle) * radius);
+        float yaw = (float) Math.toDegrees(Math.atan2(Math.sin(angle), -Math.cos(angle)));
+        setYRot(yaw); setYBodyRot(yaw); setYHeadRot(yaw);
+    }
+
+    private void lairStage(ServerLevel level, ServerPlayer p) {
+        Vec3 s = spot();
+        if (p.position().distanceToSqr(s) > 0.16) p.teleportTo(s.x, s.y, s.z);
+        p.setDeltaMovement(Vec3.ZERO);
+        p.hurtMarked = true;
+        getNavigation().stop();
+        wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+        if (clothTime > 0 || ++lairTime > 400) { sleepCloth(level, p, s); return; }
+        wear(p, EquipmentSlot.HEAD, Captive.GAG.get());
+        placeAt(s, 0, 1.6);
+        if (tickCount % 90 == 0) say(LINES[random.nextInt(LINES.length)]);
+        p.displayClientMessage(Component.literal("Вырывайся: A/D [" + "|".repeat(struggle / 5) + ".".repeat(20 - struggle / 5) + "]"), true);
+    }
+
+    // Усыпление, около 19 секунд
+    private void sleepCloth(ServerLevel level, ServerPlayer p, Vec3 s) {
+        int t = ++clothTime;
+        if (t == 1) {
+            setItemSlot(EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(Captive.CLOTH.get()));
+            p.teleportTo(level, s.x, s.y, s.z, Set.of(), 0F, 0F, true);
+            say("Кажется, кому-то пора спать...");
+        }
+        if (t <= 80) { // показывает тряпку и медленно подходит
+            placeAt(s, 0, 1.6 - 0.6 * t / 80.0);
+            if (t == 60) say("Тихо, тихо... смотри, что у меня есть.");
+        } else if (t <= 140) { // обходит со спины
+            placeAt(s, Math.PI * (t - 80) / 60.0, 1.0 - 0.5 * (t - 80) / 60.0);
+            if (t % 12 == 0) level.playSound(null, p.blockPosition(), SoundEvents.WOOD_STEP, SoundSource.HOSTILE, 0.6F, 0.8F);
+            if (t == 100) say("Не крутись. Тихо... тихо...");
+        } else { // тряпка у лица
+            cover(true);
+            standBehind(p);
+            wear(p, EquipmentSlot.HEAD, Captive.CLOTH_WORN.get());
+            if (t == 141) {
+                level.playSound(null, p.blockPosition(), SoundEvents.WOOL_PLACE, SoundSource.HOSTILE, 1F, 0.7F);
+                say("Тссс. Вот так.");
+            }
+            if (t == 185) {
+                p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 300, 0, false, false));
+                say("Дыши спокойно... хороший мальчик.");
+            }
+            if (t == 235) say("Тихо, тихо... глазки закрываются.");
+            if (t == 285) {
+                p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 120, 0, false, false));
+                say("Nighty night...");
+            }
+            if (t == 335) say("Спокойной ночи, хороший мальчик.");
+            if (t > 185 && t % 30 == 0) level.playSound(null, p.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 0.8F, 0.8F);
+        }
+        int sleep = Math.min(20, Math.max(0, t - 140) / 12);
+        p.displayClientMessage(Component.literal("Глаза слипаются [" + "|".repeat(sleep) + ".".repeat(20 - sleep) + "]"), true);
+        if (t < 390) return;
+
+        // Проснулся у столба
+        level.setBlockAndUpdate(lair.offset(0, 0, -2), Blocks.SPRUCE_FENCE.defaultBlockState());
+        level.setBlockAndUpdate(lair.offset(0, 1, -2), Blocks.SPRUCE_FENCE.defaultBlockState());
+        onPost = true;
+        away = false;
+        guard = 100;
+        noise = muzzle = clothTime = 0;
+        setItemSlot(EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack.EMPTY);
+        cover(false);
+        p.removeEffect(MobEffects.BLINDNESS);
+        p.removeEffect(MobEffects.DARKNESS);
+        wear(p, EquipmentSlot.HEAD, Captive.BLIND.get());
+        say("Выспался? Теперь сиди тихо.");
+        p.displayClientMessage(Component.literal("Ты очнулся у столба с завязанными глазами. Мычи (N), когда она уходит!"), false);
+    }
+
+    // Маленький домик-логово примерно в 35 блоках
+    private void buildLair(ServerLevel level) {
+        double angle = random.nextDouble() * Math.PI * 2;
+        int x = (int) (getX() + Math.cos(angle) * 35);
+        int z = (int) (getZ() + Math.sin(angle) * 35);
+        level.getChunk(x >> 4, z >> 4);
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        lair = new BlockPos(x, y, z);
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                level.setBlockAndUpdate(lair.offset(dx, -1, dz), Blocks.SPRUCE_PLANKS.defaultBlockState());
+                level.setBlockAndUpdate(lair.offset(dx, 3, dz), Blocks.DARK_OAK_PLANKS.defaultBlockState());
+                boolean wall = Math.abs(dx) == 3 || Math.abs(dz) == 3;
+                for (int dy = 0; dy < 3; dy++) {
+                    boolean door = dz == 3 && dx == 0 && dy < 2;
+                    var block = wall && !door ? Blocks.SPRUCE_LOG : Blocks.AIR;
+                    level.setBlockAndUpdate(lair.offset(dx, dy, dz), block.defaultBlockState());
+                }
+            }
+        }
+        level.setBlockAndUpdate(lair.offset(2, 0, -2), Blocks.LANTERN.defaultBlockState());
+        level.setBlockAndUpdate(lair.offset(-2, 0, -2), Blocks.HAY_BLOCK.defaultBlockState());
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        release();
+        super.remove(reason);
+    }
+}
