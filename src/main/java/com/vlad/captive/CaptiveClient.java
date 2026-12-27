@@ -83,7 +83,7 @@ public class CaptiveClient {
             if (mc.player == null || mc.options.hideGui) return;
             if (!mc.player.getItemBySlot(EquipmentSlot.CHEST).is(Captive.ROPES.get())) return;
             int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
-            e.getGuiGraphics().blit(ROPES_OVERLAY, 0, 0, 0F, 0F, w, h, 256, 256);
+            e.getGuiGraphics().blit(ROPES_OVERLAY, 0, 0, 0, 0, w, h, 256, 256);
         });
     }
 

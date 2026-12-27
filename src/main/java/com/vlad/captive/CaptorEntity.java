@@ -2,7 +2,8 @@ package com.vlad.captive;
 
 import java.util.*;
 import net.minecraft.ChatFormatting;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -489,7 +490,7 @@ public class CaptorEntity extends PathfinderMob {
             }
             case 5 -> { // даёт попить и заклеивает обратно
                 if (t == 25) { wear(p, EquipmentSlot.HEAD, Captive.HAND.get()); say("Пей. Только тихо."); }
-                if (t == 45) level.playSound(null, p.blockPosition(), SoundEvents.GENERIC_DRINK, SoundSource.PLAYERS, 0.8F, 1F);
+                if (t == 45) level.playSound(null, p.blockPosition(), SoundEvents.GENERIC_DRINK.value(), SoundSource.PLAYERS, 0.8F, 1F);
                 if (t == 70) { wearGag(p); level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1F, 1.4F); say("Молодец. А теперь снова молчи."); }
             }
             case 8 -> { // тссс
@@ -659,23 +660,23 @@ public class CaptorEntity extends PathfinderMob {
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putInt("Variant", getVariant());
-        tag.putInt("Gag", getGag());
-        tag.putBoolean("Tied", tied);
-        tag.putBoolean("Gagged", gagged);
-        if (lair != null) tag.putLong("Lair", lair.asLong());
+    public void addAdditionalSaveData(ValueOutput out) {
+        super.addAdditionalSaveData(out);
+        out.putInt("Variant", getVariant());
+        out.putInt("Gag", getGag());
+        out.putBoolean("Tied", tied);
+        out.putBoolean("Gagged", gagged);
+        if (lair != null) out.putLong("Lair", lair.asLong());
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        setVariant(tag.getInt("Variant"));
-        gag(tag.getInt("Gag"));
-        tied = tag.getBoolean("Tied");
-        gagged = tag.getBoolean("Gagged");
-        if (tag.contains("Lair")) lair = BlockPos.of(tag.getLong("Lair"));
+    public void readAdditionalSaveData(ValueInput in) {
+        super.readAdditionalSaveData(in);
+        setVariant(in.getInt("Variant").orElse(0));
+        gag(in.getInt("Gag").orElse(0));
+        tied = in.getBoolean("Tied").orElse(false);
+        gagged = in.getBoolean("Gagged").orElse(false);
+        in.getLong("Lair").ifPresent(l -> lair = BlockPos.of(l));
         setCustomName(baseName());
         setCustomNameVisible(true);
     }
