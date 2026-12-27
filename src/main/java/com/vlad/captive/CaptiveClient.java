@@ -60,6 +60,7 @@ public class CaptiveClient {
     // Что надето на локальном игроке (одиночная игра)
     static int wearGag;
     static boolean wearBlind, wearRopes;
+    static ResourceLocation wearHeadTex, wearBodyTex;
 
     private static final KeyMapping MUMBLE = new KeyMapping("key.captive.mumble", GLFW.GLFW_KEY_N, KeyMapping.Category.MISC);
 
@@ -85,9 +86,15 @@ public class CaptiveClient {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null) return;
             ItemStack head = mc.player.getItemBySlot(EquipmentSlot.HEAD);
+            ItemStack chest = mc.player.getItemBySlot(EquipmentSlot.CHEST);
             wearGag = head.is(Captive.GAG2.get()) ? 4 : head.is(Captive.GAG.get()) ? 3 : head.is(Captive.HAND.get()) ? 1 : head.is(Captive.CLOTH_WORN.get()) ? 2 : 0;
             wearBlind = head.is(Captive.BLIND.get());
-            wearRopes = mc.player.getItemBySlot(EquipmentSlot.CHEST).is(Captive.ROPES.get());
+            wearRopes = chest.is(Captive.ROPES.get());
+            String hp = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(head.getItem()).getPath();
+            String cp = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(chest.getItem()).getPath();
+            wearHeadTex = wearBlind ? TEX_BLIND : wearGag == 4 ? TEX_GAG2 : wearGag == 3 ? TEX_GAG : wearGag == 1 ? TEX_HAND : wearGag == 2 ? TEX_CLOTH
+                : (hp.startsWith("knap_tape_") || hp.startsWith("knap_cloth_")) ? ResourceLocation.fromNamespaceAndPath(Captive.ID, "textures/entity/wear/" + hp + ".png") : null;
+            wearBodyTex = wearRopes ? TEX_ROPES : cp.startsWith("knap_ropes_") ? ResourceLocation.fromNamespaceAndPath(Captive.ID, "textures/entity/wear/" + cp + ".png") : null;
         });
         bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(Captive.CAPTOR.get(),
             ctx -> new HumanoidMobRenderer<CaptorEntity, State, Model>(ctx, new Model(ctx.bakeLayer(GIRL_LAYER)), 0.5F) {
@@ -215,14 +222,13 @@ public class CaptiveClient {
         @Override
         public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state, float netHeadYaw, float headPitch) {
             model.setupAnim(state);
-            ResourceLocation headTex = wearBlind ? TEX_BLIND : wearGag == 4 ? TEX_GAG2 : wearGag == 3 ? TEX_GAG : wearGag == 1 ? TEX_HAND : wearGag == 2 ? TEX_CLOTH : null;
-            if (headTex != null) {
+            if (wearHeadTex != null) {
                 setVis(true, false);
-                collector.submitModel(model, state, poseStack, RenderType.entityCutoutNoCull(headTex), light, OverlayTexture.NO_OVERLAY, -1, null);
+                collector.submitModel(model, state, poseStack, RenderType.entityCutoutNoCull(wearHeadTex), light, OverlayTexture.NO_OVERLAY, -1, null);
             }
-            if (wearRopes) {
+            if (wearBodyTex != null) {
                 setVis(false, true);
-                collector.submitModel(model, state, poseStack, RenderType.entityCutoutNoCull(TEX_ROPES), light, OverlayTexture.NO_OVERLAY, -1, null);
+                collector.submitModel(model, state, poseStack, RenderType.entityCutoutNoCull(wearBodyTex), light, OverlayTexture.NO_OVERLAY, -1, null);
             }
         }
 

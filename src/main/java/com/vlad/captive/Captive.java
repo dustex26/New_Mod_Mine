@@ -47,6 +47,12 @@ public class Captive {
     public static final DeferredItem<Item> CLOTH_WORN = ITEMS.registerItem("cloth_worn", p -> new Item(worn(p, EquipmentSlot.HEAD, "cloth", "cloth")));
     public static final DeferredItem<Item> ROPES = ITEMS.registerItem("ropes_worn", p -> new Item(worn(p, EquipmentSlot.CHEST, "ropes", null)));
 
+    // Предметы из kidnap-мода (все цвета tape/cloth/ropes), доступны в инвентаре
+    public static final java.util.List<DeferredItem<Item>> KNAP = new java.util.ArrayList<>();
+    private static final String[] TAPE_COLORS = {"black", "blue", "brown", "caution", "clear", "clear_stuff", "cyan", "green", "light_blue", "lime", "magenta", "orange", "pink", "purple", "red", "silver", "white", "yellow"};
+    private static final String[] CLOTH_COLORS = {"black", "blue", "brown", "cyan", "gray", "green", "light_blue", "lime", "magenta", "orange", "pink", "purple", "red", "silver", "yellow"};
+    private static final String[] ROPES_COLORS = {"black", "blue", "cyan", "gray", "green", "light_blue", "lime", "magenta", "orange", "pink", "purple", "red", "silver", "white", "yellow"};
+
     private static Item.Properties worn(Item.Properties p, EquipmentSlot slot, String name, String overlay) {
         var e = Equippable.builder(slot)
             .setAsset(ResourceKey.create(EquipmentAssets.ROOT_ID, ResourceLocation.fromNamespaceAndPath(ID, name)));
@@ -56,6 +62,12 @@ public class Captive {
 
     static boolean isWorn(ItemStack s) {
         return s.is(GAG.get()) || s.is(GAG2.get()) || s.is(ROPES.get()) || s.is(HAND.get()) || s.is(BLIND.get()) || s.is(CLOTH_WORN.get());
+    }
+
+    static boolean isKnap(ItemStack s) {
+        if (s.isEmpty()) return false;
+        String path = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).getPath();
+        return path.startsWith("knap_");
     }
 
     static void strip(Player p) {
@@ -71,6 +83,9 @@ public class Captive {
             .build(ResourceKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(ID, "captor"))));
 
     public Captive(IEventBus bus) {
+        for (String c : TAPE_COLORS) KNAP.add(ITEMS.registerItem("knap_tape_" + c, p -> new KidnapItem(p, KidnapItem.Kind.TAPE)));
+        for (String c : CLOTH_COLORS) KNAP.add(ITEMS.registerItem("knap_cloth_" + c, p -> new KidnapItem(p, KidnapItem.Kind.CLOTH)));
+        for (String c : ROPES_COLORS) KNAP.add(ITEMS.registerItem("knap_ropes_" + c, p -> new KidnapItem(p, KidnapItem.Kind.ROPES)));
         ITEMS.register(bus);
         ENTITIES.register(bus);
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(CAPTOR.get(), CaptorEntity.createMobAttributes()
@@ -79,6 +94,7 @@ public class Captive {
             if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
                 e.accept(ROPE.get());
                 e.accept(TAPE.get());
+                for (DeferredItem<Item> i : KNAP) e.accept(i.get());
             }
         });
 
@@ -99,6 +115,14 @@ public class Captive {
         });
         game.addListener((AttackEntityEvent e) -> { if (CaptorEntity.holderOf(e.getEntity()) != null) e.setCanceled(true); });
         game.addListener((PlayerInteractEvent.RightClickItem e) -> { if (CaptorEntity.holderOf(e.getEntity()) != null) e.setCanceled(true); });
+        // Снять kidnap-снаряжение: крадучись + пустая рука
+        game.addListener((PlayerInteractEvent.RightClickItem e) -> {
+            if (e.isCanceled() || !e.getItemStack().isEmpty() || !e.getEntity().isShiftKeyDown()) return;
+            if (e.getEntity().level().isClientSide()) return;
+            Player p = (Player) e.getEntity();
+            if (isKnap(p.getItemBySlot(EquipmentSlot.HEAD))) p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            if (isKnap(p.getItemBySlot(EquipmentSlot.CHEST))) p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+        });
         game.addListener((PlayerInteractEvent.RightClickBlock e) -> { if (CaptorEntity.holderOf(e.getEntity()) != null) e.setCanceled(true); });
         game.addListener((PlayerInteractEvent.LeftClickBlock e) -> { if (CaptorEntity.holderOf(e.getEntity()) != null) e.setCanceled(true); });
         game.addListener((PlayerInteractEvent.EntityInteract e) -> { if (CaptorEntity.holderOf(e.getEntity()) != null) e.setCanceled(true); });
