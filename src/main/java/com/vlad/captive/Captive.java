@@ -62,7 +62,7 @@ public class Captive {
         KNAP_BY_NAME.put(name, item);
     }
     private static final String[] TAPE_COLORS = {"black", "blue", "brown", "caution", "clear", "clear_stuff", "cyan", "green", "light_blue", "lime", "magenta", "orange", "pink", "purple", "red", "silver", "white", "yellow"};
-    private static final String[] CLOTH_COLORS = {"black", "blue", "brown", "cyan", "gray", "green", "light_blue", "lime", "magenta", "orange", "pink", "purple", "red", "silver", "white", "yellow"};
+    private static final String[] CLOTH_COLORS = {"black", "blue", "brown", "cyan", "gray", "green", "light_blue", "lime", "magenta", "orange", "pink", "purple", "red", "silver", "yellow"};
     private static final String[] ROPES_COLORS = {"black", "blue", "cyan", "gray", "green", "light_blue", "lime", "magenta", "orange", "pink", "purple", "red", "silver", "white", "yellow"};
 
     private static Item.Properties worn(Item.Properties p, EquipmentSlot slot, String name, String overlay) {

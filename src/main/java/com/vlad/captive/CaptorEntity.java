@@ -115,7 +115,7 @@ public class CaptorEntity extends PathfinderMob {
 
     // tape gag из kidnap после руки; cloth gag (надёжнее) если много мычит в убежище
     private void wearGag(ServerPlayer p) {
-        if (getGag() >= 4) wear(p, EquipmentSlot.HEAD, Captive.knap("knap_cloth_white"));
+        if (getGag() >= 4) wear(p, EquipmentSlot.HEAD, Captive.knap("knap_cloth_silver"));
         else if (getGag() == 3) wear(p, EquipmentSlot.HEAD, Captive.knap("knap_tape_silver"));
         else wear(p, EquipmentSlot.HEAD, Captive.HAND.get());
     }

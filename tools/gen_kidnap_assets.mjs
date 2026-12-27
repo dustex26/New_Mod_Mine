@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync } from 'node:fs';
 import { inflateSync, deflateSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,10 +68,12 @@ const ROPES = ['black', 'blue', 'cyan', 'gray', 'green', 'light_blue', 'lime', '
 
 const names = [];
 function port(type, colors, modelDir, modelPrefix, itemDir, itemPrefix) {
+  mkdirSync(join(ROOT, 'textures', 'entity', 'wear'), { recursive: true });
   for (const c of colors) {
     const name = `knap_${type}_${c}`;
-    const model = decodePNG(join(KNAP, 'models', 'kidnapstuff', modelDir, `${modelPrefix}${c}.png`));
-    writePNG(join(ROOT, 'textures', 'entity', 'wear', `${name}.png`), 64, 32, downscale(model, 64, 32));
+    // Оригинальная модельная текстура донора КАК ЕСТЬ (768x384): раскладка стандартная
+    // 64x32, высокое разрешение даёт чёткие витки/скотч без даунскейла и перекраски.
+    copyFileSync(join(KNAP, 'models', 'kidnapstuff', modelDir, `${modelPrefix}${c}.png`), join(ROOT, 'textures', 'entity', 'wear', `${name}.png`));
     const item = decodePNG(join(KNAP, 'items', itemDir, `${itemPrefix}${c}.png`));
     writePNG(join(ROOT, 'textures', 'item', `${name}.png`), item.w, item.h, item.px);
     mkdirSync(join(ROOT, 'models', 'item'), { recursive: true });
@@ -84,26 +86,5 @@ function port(type, colors, modelDir, modelPrefix, itemDir, itemPrefix) {
 port('tape', TAPE, 'tape', 'tape_', join('tape', 'gag'), 'tape_gag_');
 port('cloth', CLOTH, 'cloth', 'cloth_gag_', 'cloth', 'cloth_gag_');
 port('ropes', ROPES, 'ropes', 'ropes_', 'ropes', 'ropes_');
-// Белый тряпичный кляп (у донора нет белого): осветляем silver до белой тряпки
-function lighten(src) {
-  for (let i = 0; i < src.px.length; i += 4) if (src.px[i + 3] > 0) {
-    const lum = (0.3 * src.px[i] + 0.59 * src.px[i + 1] + 0.11 * src.px[i + 2]) / 255;
-    const v = Math.round(205 + lum * 50); // белая тряпка с сохранением теней
-    src.px[i] = v; src.px[i + 1] = v; src.px[i + 2] = Math.max(0, v - 4);
-  }
-  return src;
-}
-{
-  const name = 'knap_cloth_white';
-  const model = lighten(decodePNG(join(KNAP, 'models', 'kidnapstuff', 'cloth', 'cloth_gag_silver.png')));
-  writePNG(join(ROOT, 'textures', 'entity', 'wear', `${name}.png`), 64, 32, downscale(model, 64, 32));
-  const item = lighten(decodePNG(join(KNAP, 'items', 'cloth', 'cloth_gag_silver.png')));
-  writePNG(join(ROOT, 'textures', 'item', `${name}.png`), item.w, item.h, item.px);
-  mkdirSync(join(ROOT, 'models', 'item'), { recursive: true });
-  writeFileSync(join(ROOT, 'models', 'item', `${name}.json`), JSON.stringify({ parent: 'minecraft:item/generated', textures: { layer0: `captive:item/${name}` } }));
-  mkdirSync(join(ROOT, 'items'), { recursive: true });
-  writeFileSync(join(ROOT, 'items', `${name}.json`), JSON.stringify({ model: { type: 'minecraft:model', model: `captive:item/${name}` } }));
-  names.push(name);
-}
 console.log(names.join(' '));
 console.log('count', names.length);
