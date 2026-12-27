@@ -664,8 +664,8 @@ public class CaptorEntity extends PathfinderMob {
         super.addAdditionalSaveData(out);
         out.putInt("Variant", getVariant());
         out.putInt("Gag", getGag());
-        out.putBoolean("Tied", tied);
-        out.putBoolean("Gagged", gagged);
+        out.putInt("Tied", tied ? 1 : 0);
+        out.putInt("Gagged", gagged ? 1 : 0);
         if (lair != null) out.putLong("Lair", lair.asLong());
     }
 
@@ -674,8 +674,8 @@ public class CaptorEntity extends PathfinderMob {
         super.readAdditionalSaveData(in);
         setVariant(in.getInt("Variant").orElse(0));
         gag(in.getInt("Gag").orElse(0));
-        tied = in.getBoolean("Tied").orElse(false);
-        gagged = in.getBoolean("Gagged").orElse(false);
+        tied = in.getInt("Tied").orElse(0) != 0;
+        gagged = in.getInt("Gagged").orElse(0) != 0;
         in.getLong("Lair").ifPresent(l -> lair = BlockPos.of(l));
         setCustomName(baseName());
         setCustomNameVisible(true);
