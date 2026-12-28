@@ -260,6 +260,7 @@ public class CaptorEntity extends PathfinderMob {
 
     private void capture(ServerLevel level, ServerPlayer p) {
         captive = p.getUUID();
+        HELD.put(captive, this);
         tapeSkin = Gear.random(random, "tape_gag");
         clothSkin = Gear.random(random, "cloth_gag");
         ropeSkin = Gear.random(random, "ropes");
