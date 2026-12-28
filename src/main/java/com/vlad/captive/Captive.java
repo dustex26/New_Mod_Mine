@@ -1,5 +1,10 @@
 package com.vlad.captive;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.player.Player;
@@ -14,13 +19,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
@@ -36,33 +39,59 @@ public class Captive {
     static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
     static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
 
-    public static final DeferredItem<BindItem> ROPE = ITEMS.registerItem("rope", p -> new BindItem(p, false));
-    public static final DeferredItem<BindItem> TAPE = ITEMS.registerItem("tape", p -> new BindItem(p, true));
-    // Надеваются на связанного игрока, чтобы это было видно на скине
-    public static final DeferredItem<Item> GAG = ITEMS.registerItem("gag_worn", p -> new Item(worn(p, EquipmentSlot.HEAD, "gag", null)));
-    public static final DeferredItem<Item> HAND = ITEMS.registerItem("hand_worn", p -> new Item(worn(p, EquipmentSlot.HEAD, "hand", "hand")));
-    public static final DeferredItem<Item> BLIND = ITEMS.registerItem("blind_worn", p -> new Item(worn(p, EquipmentSlot.HEAD, "blind", "blind")));
+    static final Map<String, DeferredItem<BindItem>> GEAR = new LinkedHashMap<>();
+    static {
+        for (String id : Gear.IDS) GEAR.put(id, ITEMS.registerItem(id, p -> new BindItem(p, id)));
+    }
+    // Надеваемые предметы: внешний вид задаётся при надевании
+    public static final DeferredItem<Item> GAG = ITEMS.registerItem("gag_worn", p -> new Item(p.stacksTo(1)));
+    public static final DeferredItem<Item> ROPES = ITEMS.registerItem("ropes_worn", p -> new Item(p.stacksTo(1)));
+    public static final DeferredItem<Item> LEGS = ITEMS.registerItem("legs_worn", p -> new Item(p.stacksTo(1)));
+    public static final DeferredItem<Item> HAND = ITEMS.registerItem("hand_worn", p -> new Item(p.stacksTo(1)));
+    public static final DeferredItem<Item> BLIND = ITEMS.registerItem("blind_worn", p -> new Item(p.stacksTo(1)));
     public static final DeferredItem<Item> CLOTH = ITEMS.registerItem("cloth", Item::new);
-    public static final DeferredItem<Item> CLOTH_WORN = ITEMS.registerItem("cloth_worn", p -> new Item(worn(p, EquipmentSlot.HEAD, "cloth", "cloth")));
-    public static final DeferredItem<Item> ROPES = ITEMS.registerItem("ropes_worn", p -> new Item(worn(p, EquipmentSlot.CHEST, "ropes", null)));
+    public static final DeferredItem<Item> CLOTH_WORN = ITEMS.registerItem("cloth_worn", p -> new Item(p.stacksTo(1)));
+    static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
 
-    private static Item.Properties worn(Item.Properties p, EquipmentSlot slot, String name, String overlay) {
-        var e = Equippable.builder(slot)
-            .setAsset(ResourceKey.create(EquipmentAssets.ROOT_ID, ResourceLocation.fromNamespaceAndPath(ID, name)));
-        if (overlay != null) e.setCameraOverlay(ResourceLocation.fromNamespaceAndPath(ID, "misc/" + overlay));
-        return p.stacksTo(1).component(DataComponents.EQUIPPABLE, e.build());
+    static {
+        TABS.register("kidnap", () -> CreativeModeTab.builder()
+            .title(Component.literal("Похищение"))
+            .icon(() -> new ItemStack(GEAR.get("ropes").get()))
+            .displayItems((params, out) -> GEAR.values().forEach(i -> out.accept(i.get())))
+            .build());
     }
 
-    static boolean isWorn(ItemStack s) {
-        return s.is(GAG.get()) || s.is(ROPES.get()) || s.is(HAND.get()) || s.is(BLIND.get()) || s.is(CLOTH_WORN.get());
+    // overlay — картинка перед глазами, skins — картинки на теле
+    static ItemStack skinned(Item item, EquipmentSlot slot, String overlay, String... skins) {
+        ItemStack stack = new ItemStack(item);
+        var e = Equippable.builder(slot) // пустой набор брони: рисует наш слой
+            .setAsset(ResourceKey.create(EquipmentAssets.ROOT_ID, ResourceLocation.fromNamespaceAndPath(ID, "none")));
+        if (overlay != null) e.setCameraOverlay(ResourceLocation.fromNamespaceAndPath(ID, "misc/" + overlay));
+        stack.set(DataComponents.EQUIPPABLE, e.build());
+        stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of(), List.of(), List.of(skins), List.of()));
+        return stack;
     }
 
     static void strip(Player p) {
         var inv = p.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) {
-            ItemStack s = inv.getItem(i);
-            if (isWorn(s)) inv.setItem(i, ItemStack.EMPTY);
+            if (isWorn(inv.getItem(i))) inv.setItem(i, ItemStack.EMPTY);
         }
+    }
+
+    static boolean isWorn(ItemStack s) {
+        return s.is(GAG.get()) || s.is(ROPES.get()) || s.is(LEGS.get()) || s.is(HAND.get())
+            || s.is(BLIND.get()) || s.is(CLOTH_WORN.get());
+    }
+
+    // Мычащая речь: буквы превращаются в мычание
+    static String muffle(String text) {
+        StringBuilder out = new StringBuilder();
+        for (char c : text.toCharArray()) {
+            if (!Character.isLetter(c)) out.append(c);
+            else out.append("аеёиоуыэюяaeiouy".indexOf(Character.toLowerCase(c)) >= 0 ? 'м' : "мнфм".charAt(c % 4));
+        }
+        return out.toString();
     }
 
     public static final DeferredHolder<EntityType<?>, EntityType<CaptorEntity>> CAPTOR = ENTITIES.register("captor",
@@ -74,13 +103,7 @@ public class Captive {
         ENTITIES.register(bus);
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(CAPTOR.get(), CaptorEntity.createMobAttributes()
             .add(Attributes.MOVEMENT_SPEED, 0.3).add(Attributes.FOLLOW_RANGE, 64).build()));
-        bus.addListener((BuildCreativeModeTabContentsEvent e) -> {
-            if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-                e.accept(ROPE.get());
-                e.accept(TAPE.get());
-            }
-        });
-
+        TABS.register(bus);
         bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1").playToServer(Mumble.TYPE, Mumble.CODEC, (msg, ctx) -> {
             CaptorEntity c = CaptorEntity.holderOf(ctx.player());
             if (c != null) c.mumble(ctx.player());
@@ -92,7 +115,7 @@ public class Captive {
         game.addListener((ServerChatEvent e) -> {
             CaptorEntity c = CaptorEntity.holderOf(e.getPlayer());
             if (c != null) {
-                e.setCanceled(true);
+                e.setMessage(Component.literal(muffle(e.getRawText())));
                 c.mumble(e.getPlayer());
             }
         });

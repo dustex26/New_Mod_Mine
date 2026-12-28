@@ -32,6 +32,30 @@ public class CaptorEntity extends PathfinderMob {
     private static final ResourceLocation BOUND = ResourceLocation.fromNamespaceAndPath(Captive.ID, "bound");
     private static final String[] LINES = {"Тссс...", "Молчи.", "Be quiet!", "Shut up!", "Будешь мычать, заклею ещё слой", "Никто тебя не услышит", "Ни звука, или вставлю кляп потуже"};
 
+    private String tapeSkin = "tape_gag", clothSkin = "cloth_gag", ropeSkin = "ropes", blindSkin = "blindfold_cloth";
+    private boolean strong; // надет тканевый кляп
+    private int loud, regag;
+
+    // что надето на ней самой
+    private String girlGag, girlBlind, pending;
+    private int bindTimer, untieTimer;
+    private Player worker;
+
+    private String gagSkin() { return strong ? clothSkin : tapeSkin; }
+
+    private void gag(ServerPlayer p) {
+        wear(p, EquipmentSlot.HEAD, Captive.skinned(Captive.GAG.get(), EquipmentSlot.HEAD, null, gagSkin()));
+    }
+
+    private void blind(ServerPlayer p) {
+        wear(p, EquipmentSlot.HEAD, Captive.skinned(Captive.BLIND.get(), EquipmentSlot.HEAD, "blind", blindSkin, gagSkin()));
+    }
+
+    private void ropes(ServerPlayer p) {
+        wear(p, EquipmentSlot.CHEST, Captive.skinned(Captive.ROPES.get(), EquipmentSlot.CHEST, null, ropeSkin));
+        wear(p, EquipmentSlot.FEET, Captive.skinned(Captive.LEGS.get(), EquipmentSlot.FEET, null, ropeSkin));
+    }
+
     private UUID captive;
     private BlockPos lair;
     private int struggle, cooldown, speechTime, dragTime;
@@ -93,13 +117,19 @@ public class CaptorEntity extends PathfinderMob {
             lastMumble = tickCount;
         }
         level().playSound(null, p.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.6F, 0.6F);
+        if (atLair && !strong && regag == 0 && clothTime == 0 && !away && distanceTo(p) < 3 && ++loud >= 5) {
+            regag = 50;
+            muzzle = 0;
+            say("Так громко? Тогда кляп понадёжнее...");
+            return;
+        }
         if (onPost) {
             if (!away && distanceTo(p) < 2.5) { // рядом: зажимает рот и не даёт мычать
                 muzzle = 40; away = false; guard = 100;
                 noise = Math.max(0, noise - 15);
                 say("Даже не думай! Тссс!");
             } else {
-                noise += 10;
+                noise += strong ? 6 : 10;
                 if (random.nextInt(10) == 0) { away = false; guard = 100; say("Я всё слышу! Тихо там!"); }
             }
             return;
@@ -109,21 +139,96 @@ public class CaptorEntity extends PathfinderMob {
         say(hideTime > 0 ? "Тихо!! Тссс!" : "Молчи! Shut up!");
     }
 
-    boolean bind(boolean tape) {
-        if (captive != null || (tape ? gagged : tied)) return false;
-        if (tape) gagged = true; else tied = true;
-        getNavigation().stop();
+    // Игрок применяет предмет на неё
+    boolean apply(String id, Player p) {
+        if (captive != null || bindTimer > 0 || untieTimer > 0) return false;
+        switch (Gear.kind(id)) {
+            case "bind" -> {
+                if (!getItemBySlot(EquipmentSlot.CHEST).isEmpty()) return false;
+                pending = id;
+                worker = p;
+                bindTimer = 100; // 5 секунд, как в моде
+                say("Эй! Что ты делаешь?!");
+                return true;
+            }
+            case "gag" -> {
+                if (girlGag != null) return false;
+                girlGag = id;
+                gagged = true;
+            }
+            default -> {
+                if (girlBlind != null) return false;
+                girlBlind = id;
+            }
+        }
+        dressHead();
         say("Эй! Отпусти!");
         return true;
     }
 
+    private void dressHead() {
+        String[] skins = java.util.stream.Stream.of(girlBlind, girlGag).filter(Objects::nonNull).toArray(String[]::new);
+        setItemSlot(EquipmentSlot.HEAD, Captive.skinned(Captive.GAG.get(), EquipmentSlot.HEAD, null, skins));
+    }
+
+    private boolean hasGear() {
+        return !getItemBySlot(EquipmentSlot.HEAD).isEmpty() || !getItemBySlot(EquipmentSlot.CHEST).isEmpty();
+    }
+
+    private void free() {
+        tied = gagged = false;
+        girlGag = girlBlind = null;
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.FEET}) {
+            setItemSlot(slot, net.minecraft.world.item.ItemStack.EMPTY);
+        }
+        cooldown = 200;
+        say("Ещё увидимся...");
+    }
+
+    // true, пока её связывают, развязывают или она связана
+    private boolean occupied() {
+        if (bindTimer > 0 || untieTimer > 0) {
+            getNavigation().stop();
+            if (worker == null || !worker.isAlive() || distanceTo(worker) > 3.5) {
+                if (bindTimer > 0 && worker != null && worker.isAlive() && !worker.isCreative()) {
+                    worker.getInventory().placeItemBackInInventory(
+                        new net.minecraft.world.item.ItemStack(Captive.GEAR.get(pending).get()));
+                }
+                bindTimer = untieTimer = 0;
+                say("Не вышло!");
+            } else if (bindTimer > 0) {
+                worker.displayClientMessage(Component.literal("Связываешь... " + (bindTimer / 20 + 1) + "с"), true);
+                if (--bindTimer == 0) {
+                    tied = true;
+                    setItemSlot(EquipmentSlot.CHEST, Captive.skinned(Captive.ROPES.get(), EquipmentSlot.CHEST, null, pending));
+                    setItemSlot(EquipmentSlot.FEET, Captive.skinned(Captive.LEGS.get(), EquipmentSlot.FEET, null, pending));
+                    say("Развяжи меня!");
+                }
+            } else {
+                worker.displayClientMessage(Component.literal("Развязываешь... " + (untieTimer / 20 + 1) + "с"), true);
+                if (--untieTimer == 0) free();
+            }
+            return true;
+        }
+        // предметы сохраняются в мире, поэтому смотрим и на них
+        if (tied || girlBlind != null || !getItemBySlot(EquipmentSlot.CHEST).isEmpty()) {
+            getNavigation().stop();
+            setPose(Pose.STANDING);
+            return true;
+        }
+        return false;
+    }
+
     @Override
     protected InteractionResult mobInteract(Player p, InteractionHand hand) {
-        if ((tied || gagged) && p.getItemInHand(hand).isEmpty()) {
-            if (!level().isClientSide()) {
-                tied = gagged = false;
-                cooldown = 200;
-                say("Ещё увидимся...");
+        if (hasGear() && p.getItemInHand(hand).isEmpty()) {
+            if (!level().isClientSide() && bindTimer == 0 && untieTimer == 0) {
+                if (getItemBySlot(EquipmentSlot.CHEST).isEmpty()) {
+                    free();
+                } else {
+                    worker = p;
+                    untieTimer = 200; // 10 секунд, как в моде
+                }
             }
             return InteractionResult.SUCCESS;
         }
@@ -135,7 +240,7 @@ public class CaptorEntity extends PathfinderMob {
         super.customServerAiStep(level);
         if (speechTime > 0 && --speechTime == 0) setCustomName(null);
         if (cooldown > 0) cooldown--;
-        if (tied) { getNavigation().stop(); setPose(Pose.STANDING); return; }
+        if (occupied()) return;
         if (captive != null) { hold(level); return; }
         setPose(Pose.STANDING);
         if (cooldown > 0) return;
@@ -155,7 +260,10 @@ public class CaptorEntity extends PathfinderMob {
 
     private void capture(ServerLevel level, ServerPlayer p) {
         captive = p.getUUID();
-        HELD.put(captive, this);
+        tapeSkin = Gear.random(random, "tape_gag");
+        clothSkin = Gear.random(random, "cloth_gag");
+        ropeSkin = Gear.random(random, "ropes");
+        blindSkin = Gear.random(random, "blindfold");
         struggle = dragTime = handTime = hideTime = noise = 0;
         taped = hiding = false;
         setPose(Pose.STANDING);
@@ -173,10 +281,14 @@ public class CaptorEntity extends PathfinderMob {
     }
 
     private static void wear(ServerPlayer p, EquipmentSlot slot, net.minecraft.world.item.Item item) {
+        wear(p, slot, new net.minecraft.world.item.ItemStack(item));
+    }
+
+    private static void wear(ServerPlayer p, EquipmentSlot slot, net.minecraft.world.item.ItemStack stack) {
         var old = p.getItemBySlot(slot);
-        if (old.is(item)) return;
+        if (net.minecraft.world.item.ItemStack.isSameItemSameComponents(old, stack)) return;
         if (!old.isEmpty() && !Captive.isWorn(old)) p.getInventory().placeItemBackInInventory(old.copy()); // свою броню не теряешь
-        p.setItemSlot(slot, new net.minecraft.world.item.ItemStack(item));
+        p.setItemSlot(slot, stack);
     }
 
     private void release() {
@@ -189,7 +301,8 @@ public class CaptorEntity extends PathfinderMob {
             Captive.strip(p);
         }
         captive = null;
-        onPost = away = atLair = false;
+        onPost = away = atLair = strong = false;
+        loud = regag = 0;
         hideTime = 0;
         lairTime = clothTime = muzzle = 0;
         setItemSlot(EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack.EMPTY);
@@ -208,8 +321,8 @@ public class CaptorEntity extends PathfinderMob {
         if (p.position().distanceToSqr(spot) > 0.16) p.teleportTo(spot.x, spot.y, spot.z);
         p.setDeltaMovement(Vec3.ZERO);
         p.hurtMarked = true;
-        wear(p, EquipmentSlot.HEAD, Captive.BLIND.get());
-        wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+        blind(p);
+        ropes(p);
 
         if (--guard <= 0) { // то уходит, то возвращается
             away = !away;
@@ -253,12 +366,25 @@ public class CaptorEntity extends PathfinderMob {
             release();
             return;
         }
+        if (tickCount % 30 == 0 && loud > 0) loud--;
+        if (regag > 0) { // держит рукой и меняет кляп
+            standBehind(p);
+            cover(true);
+            p.setDeltaMovement(0, p.getDeltaMovement().y, 0);
+            p.hurtMarked = true;
+            wear(p, EquipmentSlot.HEAD, Captive.skinned(Captive.HAND.get(), EquipmentSlot.HEAD, "hand", "hand"));
+            if (--regag > 0) return;
+            strong = true;
+            cover(false);
+            if (onPost) blind(p); else gag(p);
+            say("Вот так. Сквозь ткань не докричишься.");
+        }
         if (onPost) { post(level, p); return; }
         // Вырываться: быстро нажимать A и D по очереди
         var input = p.getLastClientInput();
         if (input.left() != input.right() && input.left() != lastLeft) {
             lastLeft = input.left();
-            struggle += clothTime > 140 ? 1 : taped ? 3 : 5;
+            struggle += clothTime > 140 ? 1 : strong ? 2 : taped ? 3 : 5;
         }
         if (tickCount % 4 == 0 && struggle > 0) struggle--;
         if (struggle >= 100) {
@@ -272,22 +398,27 @@ public class CaptorEntity extends PathfinderMob {
         String bar = " [" + "|".repeat(struggle / 5) + ".".repeat(20 - struggle / 5) + "] A/D";
 
         if (!taped) { // этап 1: рука на рту, 8 секунд
-            wear(p, EquipmentSlot.HEAD, Captive.HAND.get()); // только ладонь
+            if (handTime < 160) wear(p, EquipmentSlot.HEAD, Captive.skinned(Captive.HAND.get(), EquipmentSlot.HEAD, "hand", "hand")); // только ладонь
+            else gag(p);
             standBehind(p);
             p.setDeltaMovement(0, p.getDeltaMovement().y, 0);
             p.hurtMarked = true;
             handTime++;
-            p.displayClientMessage(Component.literal("Рот зажат рукой " + (8 - handTime / 20) + "с" + bar), true);
+            p.displayClientMessage(Component.literal((handTime < 160 ? "Рот зажат рукой " + (8 - handTime / 20) + "с" : "Связывает тебя...") + bar), true);
             if (handTime == 45) say("Тссс... тише, тише.");
             if (handTime == 90) say("Не замолчишь, заклею тебе рот.");
             if (handTime == 130) say("Сейчас вставлю тебе кляп...");
-            if (handTime >= 160) {
+            if (handTime == 160) {
+                level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1F, 1.4F);
+                say("Заклеила. А теперь свяжу.");
+            }
+            if (handTime >= 220) {
                 taped = true;
                 struggle = 0;
                 cover(false);
                 if (lair == null) buildLair(level);
-                wear(p, EquipmentSlot.HEAD, Captive.GAG.get());
-                wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+                gag(p);
+                ropes(p);
                 level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1F, 1.4F);
                 say("Всё. Теперь помолчишь.");
             }
@@ -309,8 +440,8 @@ public class CaptorEntity extends PathfinderMob {
         }
         if (hideTime > 0) { hide(level, p); return; }
 
-        wear(p, EquipmentSlot.HEAD, Captive.GAG.get());
-        wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+        gag(p);
+        ropes(p);
         cover(false);
         setPose(Pose.STANDING);
         p.displayClientMessage(Component.literal("Связан и заклеен" + bar), true);
@@ -341,8 +472,8 @@ public class CaptorEntity extends PathfinderMob {
     // Прятки: 8 секунд стоит с ладонью на рту, потом уводит от людей
     private void hide(ServerLevel level, ServerPlayer p) {
         hideTime++;
-        wear(p, EquipmentSlot.HEAD, Captive.HAND.get()); // вместо ленты ладонь
-        wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+        wear(p, EquipmentSlot.HEAD, Captive.skinned(Captive.HAND.get(), EquipmentSlot.HEAD, "hand", "hand")); // вместо ленты ладонь
+        ropes(p);
         cover(true);
         standBehind(p);
         setPose(hideTime <= 160 ? Pose.CROUCHING : Pose.STANDING);
@@ -384,8 +515,8 @@ public class CaptorEntity extends PathfinderMob {
         Vec3 s = spot();
         p.teleportTo(level, s.x, s.y, s.z, Set.of(), 0F, 0F, true);
         placeAt(s, 0, 1.6);
-        wear(p, EquipmentSlot.HEAD, Captive.GAG.get());
-        wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+        gag(p);
+        ropes(p);
         say("Вот мы и дома.");
     }
 
@@ -402,9 +533,9 @@ public class CaptorEntity extends PathfinderMob {
         p.setDeltaMovement(Vec3.ZERO);
         p.hurtMarked = true;
         getNavigation().stop();
-        wear(p, EquipmentSlot.CHEST, Captive.ROPES.get());
+        ropes(p);
         if (clothTime > 0 || ++lairTime > 400) { sleepCloth(level, p, s); return; }
-        wear(p, EquipmentSlot.HEAD, Captive.GAG.get());
+        gag(p);
         placeAt(s, 0, 1.6);
         if (tickCount % 90 == 0) say(LINES[random.nextInt(LINES.length)]);
         p.displayClientMessage(Component.literal("Вырывайся: A/D [" + "|".repeat(struggle / 5) + ".".repeat(20 - struggle / 5) + "]"), true);
@@ -428,7 +559,7 @@ public class CaptorEntity extends PathfinderMob {
         } else { // тряпка у лица
             cover(true);
             standBehind(p);
-            wear(p, EquipmentSlot.HEAD, Captive.CLOTH_WORN.get());
+            wear(p, EquipmentSlot.HEAD, Captive.skinned(Captive.CLOTH_WORN.get(), EquipmentSlot.HEAD, "cloth", "cloth"));
             if (t == 141) {
                 level.playSound(null, p.blockPosition(), SoundEvents.WOOL_PLACE, SoundSource.HOSTILE, 1F, 0.7F);
                 say("Тссс. Вот так.");
@@ -460,7 +591,7 @@ public class CaptorEntity extends PathfinderMob {
         cover(false);
         p.removeEffect(MobEffects.BLINDNESS);
         p.removeEffect(MobEffects.DARKNESS);
-        wear(p, EquipmentSlot.HEAD, Captive.BLIND.get());
+        blind(p);
         say("Выспался? Теперь сиди тихо.");
         p.displayClientMessage(Component.literal("Ты очнулся у столба с завязанными глазами. Мычи (N), когда она уходит!"), false);
     }

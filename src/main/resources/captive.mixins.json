@@ -1,0 +1,1 @@
+{"required": true, "package": "com.vlad.captive.mixin", "compatibilityLevel": "JAVA_21", "client": ["HumanoidModelMixin"], "injectors": {"defaultRequire": 0}}

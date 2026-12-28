@@ -187,3 +187,9 @@ idea {
         downloadJavadoc = true
     }
 }
+
+// Картинки и модели лежат в art.zip
+tasks.named('processResources', ProcessResources) {
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    from(zipTree('art.zip'))
+}
