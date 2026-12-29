@@ -3,6 +3,7 @@ package com.vlad.captive;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.core.component.DataComponents;
@@ -49,6 +50,16 @@ public class Captive {
     public static final DeferredItem<Item> LEGS = ITEMS.registerItem("legs_worn", p -> new Item(p.stacksTo(1)));
     public static final DeferredItem<Item> HAND = ITEMS.registerItem("hand_worn", p -> new Item(p.stacksTo(1)));
     public static final DeferredItem<Item> BLIND = ITEMS.registerItem("blind_worn", p -> new Item(p.stacksTo(1)));
+    public static final DeferredItem<Item> POST = ITEMS.registerItem("post_worn", p -> new Item(p.stacksTo(1)));
+    static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, ID);
+    static final DeferredHolder<SoundEvent, SoundEvent> HAND_SOUND = sound("mumble_hand");
+    static final DeferredHolder<SoundEvent, SoundEvent> GAG_SOUND = sound("mumble_gag");
+    static final DeferredHolder<SoundEvent, SoundEvent> RAG_SOUND = sound("mumble_rag");
+
+    private static DeferredHolder<SoundEvent, SoundEvent> sound(String name) {
+        return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID, name)));
+    }
+
     public static final DeferredItem<Item> CLOTH = ITEMS.registerItem("cloth", Item::new);
     public static final DeferredItem<Item> CLOTH_WORN = ITEMS.registerItem("cloth_worn", p -> new Item(p.stacksTo(1)));
     static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
@@ -81,7 +92,7 @@ public class Captive {
 
     static boolean isWorn(ItemStack s) {
         return s.is(GAG.get()) || s.is(ROPES.get()) || s.is(LEGS.get()) || s.is(HAND.get())
-            || s.is(BLIND.get()) || s.is(CLOTH_WORN.get());
+            || s.is(BLIND.get()) || s.is(CLOTH_WORN.get()) || s.is(POST.get());
     }
 
     // Мычащая речь: буквы превращаются в мычание
@@ -104,6 +115,7 @@ public class Captive {
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(CAPTOR.get(), CaptorEntity.createMobAttributes()
             .add(Attributes.MOVEMENT_SPEED, 0.3).add(Attributes.FOLLOW_RANGE, 64).build()));
         TABS.register(bus);
+        SOUNDS.register(bus);
         bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1").playToServer(Mumble.TYPE, Mumble.CODEC, (msg, ctx) -> {
             CaptorEntity c = CaptorEntity.holderOf(ctx.player());
             if (c != null) c.mumble(ctx.player());
