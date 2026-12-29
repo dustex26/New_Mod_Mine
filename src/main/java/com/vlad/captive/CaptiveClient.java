@@ -62,7 +62,9 @@ public class CaptiveClient {
                 @Override
                 public void extractRenderState(CaptorEntity girl, State state, float partialTick) {
                     super.extractRenderState(girl, state, partialTick);
-                    state.covering = girl.isCovering();
+                    state.cover = Mth.lerp(partialTick, girl.coverAnimO, girl.coverAnim);
+                    state.shush = Mth.lerp(partialTick, girl.shushAnimO, girl.shushAnim);
+                    state.check = Mth.lerp(partialTick, girl.checkAnimO, girl.checkAnim);
                     state.variant = girl.variant();
                 }
 
@@ -71,21 +73,34 @@ public class CaptiveClient {
             }));
     }
 
-    static class State extends HumanoidRenderState { boolean covering; int variant; }
+    static class State extends HumanoidRenderState { float cover, shush, check; int variant; }
 
     static class Model extends HumanoidModel<State> {
         Model(ModelPart root) { super(root); }
 
+        private static void pose(ModelPart arm, float t, float x, float y) {
+            arm.xRot = Mth.lerp(t, arm.xRot, x);
+            arm.yRot = Mth.lerp(t, arm.yRot, y);
+            arm.zRot = Mth.lerp(t, arm.zRot, 0F);
+        }
+
         @Override
         public void setupAnim(State state) {
             super.setupAnim(state);
-            if (!state.covering) return;
-            rightArm.xRot = -1.75F; // ладонь у рта
-            rightArm.yRot = -0.48F;
-            rightArm.zRot = 0;
-            leftArm.xRot = -1.05F;  // вторая рука держит
-            leftArm.yRot = 0.65F;
-            leftArm.zRot = 0;
+            if (state.shush > 0) { // палец к губам, голова чуть набок
+                pose(rightArm, state.shush, -2.0F, -0.75F);
+                head.zRot = 0.14F * state.shush;
+            }
+            if (state.check > 0) { // обеими руками подтягивает узлы
+                float tug = Mth.sin(state.ageInTicks * 0.5F) * 0.3F;
+                pose(rightArm, state.check, -1.1F + tug, -0.25F);
+                pose(leftArm, state.check, -1.1F - tug, 0.25F);
+                head.xRot = Mth.lerp(state.check, head.xRot, 0.4F);
+            }
+            if (state.cover > 0) { // ладонь у рта, вторая рука держит
+                pose(rightArm, state.cover, -1.75F, -0.48F);
+                pose(leftArm, state.cover, -1.05F, 0.65F);
+            }
         }
     }
 }
