@@ -7,6 +7,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.client.model.HumanoidModel;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.common.NeoForge;
 import org.lwjgl.glfw.GLFW;
@@ -48,6 +49,11 @@ public class CaptiveClient {
             }
         });
         bus.addListener((RegisterKeyMappingsEvent e) -> e.register(MUMBLE));
+        // Связанный не видит своих рук от первого лица: они за спиной
+        NeoForge.EVENT_BUS.addListener((RenderHandEvent e) -> {
+            var p = Minecraft.getInstance().player;
+            if (p != null && p.getItemBySlot(EquipmentSlot.CHEST).is(Captive.ROPES.get())) e.setCanceled(true);
+        });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             holdAtPost();
             while (MUMBLE.consumeClick()) ClientPacketDistributor.sendToServer(new Mumble());
