@@ -39,12 +39,15 @@ public class CaptorEntity extends PathfinderMob {
     private boolean fake; // только делает вид, что ушла
     static final String[] NAMES = {"Алиса", "Мила", "Ника", "Соня"};
 
-    int variant() { return Math.floorMod(getUUID().hashCode(), NAMES.length); }
+    int variant() {
+        int look = entityData.get(LOOK);
+        return look >= 0 ? look : Math.floorMod(getUUID().hashCode(), NAMES.length);
+    }
 
     private void playMumble(Player p) {
         if (tickCount < soundUntil) return;
         boolean hand = !taped && handTime < 160 || hideTime > 0 || regag > 0 || muzzle > 0;
-        var sound = clothTime > 140 ? Captive.RAG_SOUND : hand ? Captive.HAND_SOUND
+        var sound = grabbing || clothTime > 140 ? Captive.RAG_SOUND : hand ? Captive.HAND_SOUND
             : gagLevel == 3 ? Captive.RAG_SOUND : Captive.GAG_SOUND;
         soundUntil = tickCount + (sound == Captive.HAND_SOUND ? 34 : sound == Captive.GAG_SOUND ? 54 : 66);
         level().playSound(null, p.blockPosition(), sound.get(), SoundSource.PLAYERS, 1F, 1F);
@@ -61,7 +64,7 @@ public class CaptorEntity extends PathfinderMob {
         SynchedEntityData.defineId(CaptorEntity.class, EntityDataSerializers.BOOLEAN);
 
     // плавные жесты: считаются на стороне игрока
-    float coverAnim, coverAnimO, shushAnim, shushAnimO, checkAnim, checkAnimO;
+    float coverAnim, coverAnimO, shushAnim, shushAnimO, checkAnim, checkAnimO, holdAnim, holdAnimO, showAnim, showAnimO;
 
     @Override
     public void tick() {
@@ -70,6 +73,10 @@ public class CaptorEntity extends PathfinderMob {
         coverAnimO = coverAnim;
         shushAnimO = shushAnim;
         checkAnimO = checkAnim;
+        holdAnimO = holdAnim;
+        showAnimO = showAnim;
+        holdAnim = Mth.approach(holdAnim, entityData.get(HOLDING) ? 1F : 0F, 0.1F);
+        showAnim = Mth.approach(showAnim, entityData.get(SHOWING) ? 1F : 0F, 0.08F);
         coverAnim = Mth.approach(coverAnim, isCovering() ? 1F : 0F, 0.12F);
         shushAnim = Mth.approach(shushAnim, isShushing() ? 1F : 0F, 0.09F);
         checkAnim = Mth.approach(checkAnim, entityData.get(CHECK) ? 1F : 0F, 0.12F);
@@ -113,7 +120,16 @@ public class CaptorEntity extends PathfinderMob {
         wear(p, EquipmentSlot.FEET, Captive.skinned(Captive.LEGS.get(), EquipmentSlot.FEET, null, ropeSkin));
     }
 
-    private UUID captive;
+    private UUID captive, prey;
+    private CaptorEntity helper, boss;
+    private boolean duoRolled, grabbing;
+    private int strength, tapeStep, duoTime, chaseTime, grabTime;
+    private static final EntityDataAccessor<Boolean> HOLDING =
+        SynchedEntityData.defineId(CaptorEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> SHOWING =
+        SynchedEntityData.defineId(CaptorEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> LOOK =
+        SynchedEntityData.defineId(CaptorEntity.class, EntityDataSerializers.INT);
     private BlockPos lair;
     private int struggle, cooldown, speechTime, dragTime;
     private boolean lastLeft, onPost, away;
@@ -133,6 +149,9 @@ public class CaptorEntity extends PathfinderMob {
         builder.define(COVERING, false);
         builder.define(SHUSH, false);
         builder.define(CHECK, false);
+        builder.define(HOLDING, false);
+        builder.define(SHOWING, false);
+        builder.define(LOOK, -1);
     }
 
     public boolean isCovering() { return entityData.get(COVERING); }
@@ -141,13 +160,13 @@ public class CaptorEntity extends PathfinderMob {
 
     // Пока зажимает рот, стоит вплотную и никого не толкает
     @Override
-    public boolean isPushable() { return !isCovering() && super.isPushable(); }
+    public boolean isPushable() { return !isCovering() && !entityData.get(HOLDING) && super.isPushable(); }
 
     @Override
-    protected void doPush(net.minecraft.world.entity.Entity other) { if (!isCovering()) super.doPush(other); }
+    protected void doPush(net.minecraft.world.entity.Entity other) { if (!isCovering() && !entityData.get(HOLDING)) super.doPush(other); }
 
     @Override
-    public boolean isInWall() { return !isCovering() && super.isInWall(); }
+    public boolean isInWall() { return !isCovering() && !entityData.get(HOLDING) && boss == null && super.isInWall(); }
 
     public CaptorEntity(EntityType<? extends PathfinderMob> type, Level level) { super(type, level); }
 
@@ -160,7 +179,12 @@ public class CaptorEntity extends PathfinderMob {
     }
 
     private void say(String text) {
-        ServerPlayer p = captive != null && level().getPlayerByUUID(captive) instanceof ServerPlayer sp ? sp : null;
+        UUID target = captive != null ? captive : prey;
+        speak(target != null && level().getPlayerByUUID(target) instanceof ServerPlayer p ? p : null, text);
+    }
+
+    // короткая фраза на экране, длинная в чате
+    private void speak(ServerPlayer p, String text) {
         if (p != null && text.length() > 34) {
             p.displayClientMessage(Component.literal(NAMES[variant()] + ": " + text), false);
             return;
@@ -182,6 +206,20 @@ public class CaptorEntity extends PathfinderMob {
         }
         playMumble(p);
         if (onPost) { postMumble(); return; }
+        if (grabbing) {
+            say(random.nextBoolean() ? "Тише-тише..." : "Тссс...");
+            return;
+        }
+        if (!taped && duo()) { // вдвоём: мычание забирает силы
+            if (tapeStep == 0) {
+                if (tickCount - lastMumble >= 10) {
+                    lastMumble = tickCount;
+                    strength -= 30;
+                }
+                say(random.nextBoolean() ? "Тссс!" : "Молчи, молчи.");
+            }
+            return;
+        }
         if (atLair && gagLevel < 3 && regag == 0 && clothTime == 0 && distanceTo(p) < 3 && ++loud >= 5) {
             regag = 50;
             muzzle = 0;
@@ -195,7 +233,7 @@ public class CaptorEntity extends PathfinderMob {
 
     // Игрок применяет предмет на неё
     boolean apply(String id, Player p) {
-        if (captive != null || bindTimer > 0 || untieTimer > 0) return false;
+        if (captive != null || prey != null || boss != null && boss.captive != null || bindTimer > 0 || untieTimer > 0) return false;
         switch (Gear.kind(id)) {
             case "bind" -> {
                 if (!getItemBySlot(EquipmentSlot.CHEST).isEmpty()) return false;
@@ -295,11 +333,17 @@ public class CaptorEntity extends PathfinderMob {
         if (speechTime > 0 && --speechTime == 0) setCustomName(null);
         if (cooldown > 0) cooldown--;
         if (occupied()) return;
+        if (boss != null) { followBoss(level); return; }
+        if (prey != null) { chase(level); return; }
         if (captive != null) { hold(level); return; }
         setPose(Pose.STANDING);
         if (cooldown > 0) return;
         Player p = level.getNearestPlayer(this, 40);
         if (p == null || p.isCreative() || p.isSpectator() || holderOf(p) != null) return;
+        if (!duoRolled) { // в половине случаев их двое
+            duoRolled = true;
+            if (random.nextBoolean()) callFriend(level);
+        }
         Vec3 toMe = position().subtract(p.position()).normalize();
         boolean seen = p.getLookAngle().dot(toMe) > 0.3 && p.hasLineOfSight(this);
         if (!seen && distanceTo(p) < 12) { // крадётся со спины
@@ -320,6 +364,8 @@ public class CaptorEntity extends PathfinderMob {
         ropeSkin = Gear.random(random, "ropes");
         blindSkin = Gear.random(random, "blindfold");
         struggle = dragTime = handTime = hideTime = noise = 0;
+        strength = 1000;
+        tapeStep = duoTime = 0;
         taped = hiding = false;
         setPose(Pose.STANDING);
         cover(true);
@@ -375,6 +421,14 @@ public class CaptorEntity extends PathfinderMob {
         hiding = false;
         cover(false);
         setPose(Pose.STANDING);
+        grabbing = false;
+        tapeStep = duoTime = 0;
+        entityData.set(HOLDING, false);
+        entityData.set(SHOWING, false);
+        if (helper == null || helper.isRemoved()) {
+            helper = null;
+            duoRolled = false;
+        }
         cooldown = 200; // 10 секунд на побег
     }
 
@@ -517,8 +571,8 @@ public class CaptorEntity extends PathfinderMob {
         if (tickCount % 20 == 0 && noise > 0) noise--;
         if (noise >= 100) {
             release();
-            p.displayClientMessage(Component.literal("Тебя услышали и освободили!"), true);
-            discard();
+            p.displayClientMessage(Component.literal("Ты освободился! Беги!"), true);
+            startChase(p);
             return;
         }
         int bars = noise / 5;
@@ -556,6 +610,7 @@ public class CaptorEntity extends PathfinderMob {
             say("Вот так. Сквозь ткань не докричишься.");
         }
         if (onPost) { post(level, p); return; }
+        if (!taped && duo()) { duoHold(level, p); return; }
         // Вырываться: быстро нажимать A и D по очереди
         var input = p.getLastClientInput();
         if (input.left() != input.right() && input.left() != lastLeft) {
@@ -565,10 +620,12 @@ public class CaptorEntity extends PathfinderMob {
         if (tickCount % 4 == 0 && struggle > 0) struggle--;
         if (struggle >= 100) {
             boolean early = !taped;
+            boolean fromHouse = atLair;
             release();
             if (early) cooldown = 100;
             p.displayClientMessage(Component.literal("Ты вырвался! Беги!"), true);
-            say("Стой! Я всё равно заклею тебе рот!");
+            if (fromHouse) startChase(p);
+            else say("Стой! Я всё равно заклею тебе рот!");
             return;
         }
         String bar = " [" + "|".repeat(struggle / 5) + ".".repeat(20 - struggle / 5) + "] A/D";
@@ -602,6 +659,7 @@ public class CaptorEntity extends PathfinderMob {
         }
         if (hideCooldown > 0) hideCooldown--;
         if (atLair) { lairStage(level, p); return; }
+        if (duo()) escort(p);
         if (hideTime == 0 && hideCooldown == 0 && tickCount % 10 == 0) {
             var people = level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, getBoundingBox().inflate(12),
                 e -> e.getType() == EntityType.VILLAGER || e.getType() == EntityType.IRON_GOLEM
@@ -679,9 +737,264 @@ public class CaptorEntity extends PathfinderMob {
         }
     }
 
+    // ---------- вторая девушка ----------
+
+    private void callFriend(ServerLevel level) {
+        CaptorEntity friend = Captive.CAPTOR.get().create(level, EntitySpawnReason.EVENT);
+        if (friend == null) return;
+        friend.boss = this;
+        friend.duoRolled = true;
+        friend.entityData.set(LOOK, (variant() + 1 + random.nextInt(NAMES.length - 1)) % NAMES.length);
+        friend.setPos(getX() + 1, getY(), getZ());
+        level.addFreshEntity(friend);
+        helper = friend;
+    }
+
+    private boolean duo() {
+        return helper != null && !helper.isRemoved() && !helper.tied && helper.bindTimer == 0
+            && helper.getItemBySlot(EquipmentSlot.CHEST).isEmpty();
+    }
+
+    @Override
+    public boolean shouldBeSaved() { return boss == null && super.shouldBeSaved(); }
+
+    // подруга ходит за первой, пока та никого не держит
+    private void followBoss(ServerLevel level) {
+        if (boss.isRemoved() || !boss.isAlive() || boss.level() != level) {
+            discard();
+            return;
+        }
+        if (boss.captive != null) return; // ей управляет первая
+        cover(false);
+        entityData.set(HOLDING, false);
+        entityData.set(SHUSH, false);
+        entityData.set(CHECK, false);
+        setPose(Pose.STANDING);
+        if (distanceTo(boss) > 16) setPos(boss.getX(), boss.getY(), boss.getZ());
+        else if (tickCount % 10 == 0 && distanceTo(boss) > 2) getNavigation().moveTo(boss, 1.2);
+    }
+
+    private static void stay(CaptorEntity girl, Player p, Vec3 dir, double dist, float yaw) {
+        girl.getNavigation().stop();
+        girl.setDeltaMovement(Vec3.ZERO);
+        girl.setPos(p.getX() + dir.x * dist, p.getY(), p.getZ() + dir.z * dist);
+        girl.turn(yaw);
+    }
+
+    // одна держит ладонь, вторая руки; потом скотч и верёвки
+    private void duoHold(ServerLevel level, ServerPlayer p) {
+        CaptorEntity friend = helper;
+        Vec3 dir = Vec3.directionFromRotation(0, p.getYRot());
+        stay(this, p, dir, 0.8, p.getYRot() + 180);
+        stay(friend, p, dir, -0.5, p.getYRot());
+        setPose(Pose.STANDING);
+        friend.setPose(Pose.STANDING);
+        p.setDeltaMovement(0, p.getDeltaMovement().y, 0);
+        p.hurtMarked = true;
+        duoTime++;
+
+        if (tapeStep == 0) {
+            wear(p, EquipmentSlot.HEAD, Captive.skinned(Captive.HAND.get(), EquipmentSlot.HEAD, "front", "hand"));
+            wear(p, EquipmentSlot.CHEST, Captive.skinned(Captive.ROPES.get(), EquipmentSlot.CHEST, null)); // руки за спиной
+            cover(true);
+            friend.entityData.set(HOLDING, true);
+            var input = p.getLastClientInput();
+            if (input.left() != input.right() && input.left() != lastLeft) {
+                lastLeft = input.left();
+                strength -= 25;
+            }
+            strength -= 3;
+            if (duoTime == 10) friend.speak(p, "Держу ему руки!");
+            if (duoTime == 50) say("Тссс... молчи.");
+            if (duoTime == 100) friend.speak(p, "Не дёргайся, силёнок не хватит.");
+            if (duoTime == 150) say("Хи-хи... какой тихий.");
+            if (duoTime == 210) friend.speak(p, "Чувствую, как ты слабеешь.");
+            if (duoTime == 270) say("Обмякай, обмякай. Тише-тише.");
+            int bars = Math.max(0, strength) / 50;
+            p.displayClientMessage(Component.literal("Силы тают [" + "|".repeat(bars) + ".".repeat(20 - bars) + "] A/D, N"), true);
+            if (strength <= 0) tapeStep = 1;
+            return;
+        }
+
+        int t = tapeStep++;
+        if (t == 1) { // показывает скотч
+            cover(false);
+            entityData.set(SHOWING, true);
+            setItemSlot(EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(Captive.GEAR.get(tapeSkin).get()));
+            if (Captive.isWorn(p.getItemBySlot(EquipmentSlot.HEAD))) p.setItemSlot(EquipmentSlot.HEAD, net.minecraft.world.item.ItemStack.EMPTY);
+            p.displayClientMessage(Component.literal("Ты обмяк..."), true);
+            say("Смотри, что у меня для тебя есть...");
+        }
+        if (t == 35) friend.speak(p, "Держу крепко. Заклеивай.");
+        if (t == 60) { // клеит и разглаживает ладонью
+            entityData.set(SHOWING, false);
+            setItemSlot(EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack.EMPTY);
+            cover(true);
+            handTime = 160;
+            level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1F, 1.6F);
+            soundUntil = 0;
+            playMumble(p);
+            say("Вот так. Гладенько.");
+        }
+        if (t >= 60 && t < 95) wear(p, EquipmentSlot.HEAD, Captive.skinned(Captive.GAG.get(), EquipmentSlot.HEAD, "front", headSkins(null, false)));
+        if (t >= 95) gag(p);
+        if (t == 95) { // вторая вяжет
+            cover(false);
+            friend.entityData.set(CHECK, true);
+            say("А теперь вяжи.");
+        }
+        if (t >= 95) friend.setPose(Pose.CROUCHING);
+        if (t == 105 || t == 130 || t == 155) {
+            level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1F, 0.8F);
+        }
+        if (t == 125) friend.speak(p, "Вяжу... не шевелись.");
+        if (t >= 170) {
+            taped = true;
+            struggle = dragTime = 0;
+            friend.entityData.set(CHECK, false);
+            friend.entityData.set(HOLDING, false);
+            friend.setPose(Pose.STANDING);
+            if (lair == null) buildLair(level);
+            ropes(p);
+            friend.speak(p, "Готово, связала. Пошли домой.");
+        }
+    }
+
+    // вторая идёт рядом и дразнит
+    private void escort(ServerPlayer p) {
+        CaptorEntity friend = helper;
+        friend.entityData.set(HOLDING, false);
+        friend.entityData.set(CHECK, false);
+        Vec3 ahead = new Vec3(getX() - p.getX(), 0, getZ() - p.getZ()).normalize();
+        double x = p.getX() - ahead.z * 1.2, z = p.getZ() + ahead.x * 1.2;
+        if (friend.distanceToSqr(x, p.getY(), z) > 36) friend.setPos(x, p.getY(), z);
+        else if (tickCount % 5 == 0) friend.getNavigation().moveTo(x, p.getY(), z, 1.2);
+        int beat = tickCount % 270;
+        friend.entityData.set(SHUSH, beat >= 180 && beat < 220);
+        if (beat == 10) friend.speak(p, "Ну как тебе кляп? Не жмёт?");
+        if (beat == 95) friend.speak(p, "Не переживай: дома я проверю, крепко ли заклеен твой ротик.");
+        if (beat == 180) friend.speak(p, "Тише-тише, ротик закрыт.");
+        if (beat == 250) friend.speak(p, "Какой слабенький, даже пикнуть не смог.");
+    }
+
+    // ---------- погоня с тряпкой ----------
+
+    private static final ResourceLocation CHASE = ResourceLocation.fromNamespaceAndPath(Captive.ID, "chase");
+
+    private void startChase(ServerPlayer p) {
+        prey = p.getUUID();
+        chaseTime = 0;
+        grabbing = false;
+        cooldown = 0;
+        AttributeInstance speed = getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null) speed.addOrUpdateTransientModifier(
+            new AttributeModifier(CHASE, 0.45, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        say("Куда это ты собрался?");
+    }
+
+    private void stopChase() {
+        release();
+        prey = null;
+        AttributeInstance speed = getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null) speed.removeModifier(CHASE);
+        setItemSlot(EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack.EMPTY);
+        cooldown = 600;
+    }
+
+    private void chase(ServerLevel level) {
+        if (!(level.getPlayerByUUID(prey) instanceof ServerPlayer p) || !p.isAlive() || p.isCreative() || p.isSpectator()) {
+            stopChase();
+            return;
+        }
+        if (grabbing) { grab(level, p); return; }
+        chaseTime++;
+        setPose(Pose.STANDING);
+        if (chaseTime == 2) setItemSlot(EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(Captive.CLOTH.get()));
+        getLookControl().setLookAt(p);
+        if (chaseTime < 50) return; // небольшая фора
+        if (tickCount % 5 == 0) getNavigation().moveTo(p, 1.2);
+        if (distanceTo(p) > 20 || chaseTime % 240 == 0) { // отстала или застряла
+            Vec3 back = p.position().subtract(Vec3.directionFromRotation(0, p.getYRot()).scale(5));
+            randomTeleport(back.x, p.getY() + 1, back.z, false);
+        }
+        if (chaseTime % 80 == 60) say(random.nextBoolean() ? "Стой! Тряпочка ждёт тебя." : "Тссс... я уже рядом.");
+        if (holderOf(p) == null && distanceTo(p) < 1.8 && hasLineOfSight(p)) {
+            grabbing = true;
+            grabTime = 0;
+            captive = p.getUUID();
+            HELD.put(captive, this);
+            struggle = 0;
+            modify(p, Attributes.MOVEMENT_SPEED, true);
+            modify(p, Attributes.JUMP_STRENGTH, true);
+            getNavigation().stop();
+            soundUntil = 0;
+            playMumble(p);
+        }
+    }
+
+    // тряпка у лица, тихонько тащит назад
+    private void grab(ServerLevel level, ServerPlayer p) {
+        int t = ++grabTime;
+        standBehind(p);
+        cover(true);
+        wear(p, EquipmentSlot.HEAD, Captive.skinned(Captive.CLOTH_WORN.get(), EquipmentSlot.HEAD, "cloth", "cloth"));
+        var input = p.getLastClientInput();
+        if (input.left() != input.right() && input.left() != lastLeft) {
+            lastLeft = input.left();
+            struggle += 3;
+        }
+        if (tickCount % 4 == 0 && struggle > 0) struggle--;
+        if (struggle >= 100) {
+            p.displayClientMessage(Component.literal("Ты вырвался и убежал! Она отстала."), true);
+            p.displayClientMessage(Component.literal(NAMES[variant()] + ": Ладно, беги... но мы ещё увидимся."), false);
+            stopChase();
+            discard();
+            return;
+        }
+        Vec3 home = new Vec3(lair.getX() + 0.5 - p.getX(), 0, lair.getZ() + 0.5 - p.getZ());
+        double vy = p.getDeltaMovement().y;
+        Vec3 step = home.lengthSqr() > 1 ? home.normalize().scale(0.08) : Vec3.ZERO;
+        BlockPos front = BlockPos.containing(p.position().add(step.scale(9)));
+        if (p.onGround() && !level.getBlockState(front).getCollisionShape(level, front).isEmpty()) vy = 0.42;
+        p.setDeltaMovement(step.x, vy, step.z);
+        p.hurtMarked = true;
+
+        if (t == 5) say("Тише-тише, закрой ротик и засыпай.");
+        if (t == 40) say("Тссс...");
+        if (t == 70) say("Тихо мычи в тряпочку, спокойной ночи.");
+        if (t == 110) say("Nighty night...");
+        if (t == 145) say("Nice long nap, good boy.");
+        if (t == 180) say("Спокойной ночи...");
+        if (t == 60) p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 300, 0, false, false));
+        if (t == 150) p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100, 0, false, false));
+        if (t % 60 == 30) { soundUntil = 0; playMumble(p); }
+        if (t > 60 && t % 30 == 0) level.playSound(null, p.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 0.8F, 0.8F);
+        int bar = struggle / 5;
+        p.displayClientMessage(Component.literal("Вырывайся! A/D [" + "|".repeat(bar) + ".".repeat(20 - bar) + "]"), true);
+
+        if (t >= 210) { // темнота, и он снова у столба
+            grabbing = false;
+            prey = null;
+            AttributeInstance speed = getAttribute(Attributes.MOVEMENT_SPEED);
+            if (speed != null) speed.removeModifier(CHASE);
+            wakeAtPost(level, p);
+        }
+    }
+
+    // пока догоняет, её не остановить ударом
+    @Override
+    public boolean hurtServer(ServerLevel level, net.minecraft.world.damagesource.DamageSource source, float amount) {
+        return prey == null && super.hurtServer(level, source, amount);
+    }
+
     private Vec3 spot() { return new Vec3(lair.getX() + 0.5, lair.getY(), lair.getZ() - 0.5); }
 
     private void enterLair(ServerLevel level, ServerPlayer p) {
+        if (helper != null) { // в убежище остаётся одна, случайная
+            if (duo() && random.nextBoolean()) entityData.set(LOOK, helper.variant());
+            helper.discard();
+            helper = null;
+        }
         atLair = true;
         lairTime = hideTime = 0;
         getNavigation().stop();
@@ -759,8 +1072,12 @@ public class CaptorEntity extends PathfinderMob {
         int sleep = Math.min(20, Math.max(0, t - 140) / 12);
         p.displayClientMessage(Component.literal("Глаза слипаются [" + "|".repeat(sleep) + ".".repeat(20 - sleep) + "]"), true);
         if (t < 390) return;
+        wakeAtPost(level, p);
+    }
 
-        // Проснулся у столба
+    private void wakeAtPost(ServerLevel level, ServerPlayer p) {
+        Vec3 s = spot();
+        taped = atLair = true;
         onPost = true;
         away = false;
         guard = 100;
