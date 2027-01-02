@@ -649,7 +649,7 @@ public class CaptorEntity extends PathfinderMob {
                 taped = true;
                 struggle = 0;
                 cover(false);
-                if (lair == null) buildLair(level);
+                if (lair == null) chooseLair(level, p);
                 gag(p);
                 ropes(p);
                 level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1F, 1.4F);
@@ -854,7 +854,7 @@ public class CaptorEntity extends PathfinderMob {
             friend.entityData.set(CHECK, false);
             friend.entityData.set(HOLDING, false);
             friend.setPose(Pose.STANDING);
-            if (lair == null) buildLair(level);
+            if (lair == null) chooseLair(level, p);
             ropes(p);
             friend.speak(p, "Готово, связала. Пошли домой.");
         }
@@ -911,10 +911,14 @@ public class CaptorEntity extends PathfinderMob {
         setPose(Pose.STANDING);
         if (chaseTime == 2) setItemSlot(EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(Captive.CLOTH.get()));
         getLookControl().setLookAt(p);
-        if (chaseTime < 50) return; // небольшая фора
+        if (chaseTime < 110) { // фора около 5 секунд
+            getNavigation().stop();
+            p.displayClientMessage(Component.literal("Беги! Она бросится за тобой через " + ((110 - chaseTime) / 20 + 1) + "с"), true);
+            return;
+        }
         if (tickCount % 5 == 0) getNavigation().moveTo(p, 1.2);
-        if (distanceTo(p) > 20 || chaseTime % 240 == 0) { // отстала или застряла
-            Vec3 back = p.position().subtract(Vec3.directionFromRotation(0, p.getYRot()).scale(5));
+        if (distanceTo(p) > 35 || chaseTime % 300 == 0 && distanceTo(p) > 8) { // отстала или застряла
+            Vec3 back = p.position().subtract(Vec3.directionFromRotation(0, p.getYRot()).scale(10));
             randomTeleport(back.x, p.getY() + 1, back.z, false);
         }
         if (chaseTime % 80 == 60) say(random.nextBoolean() ? "Стой! Тряпочка ждёт тебя." : "Тссс... я уже рядом.");
@@ -941,7 +945,7 @@ public class CaptorEntity extends PathfinderMob {
         var input = p.getLastClientInput();
         if (input.left() != input.right() && input.left() != lastLeft) {
             lastLeft = input.left();
-            struggle += 3;
+            struggle += t > 300 ? 1 : 2; // под конец сил меньше
         }
         if (tickCount % 4 == 0 && struggle > 0) struggle--;
         if (struggle >= 100) {
@@ -953,26 +957,26 @@ public class CaptorEntity extends PathfinderMob {
         }
         Vec3 home = new Vec3(lair.getX() + 0.5 - p.getX(), 0, lair.getZ() + 0.5 - p.getZ());
         double vy = p.getDeltaMovement().y;
-        Vec3 step = home.lengthSqr() > 1 ? home.normalize().scale(0.08) : Vec3.ZERO;
-        BlockPos front = BlockPos.containing(p.position().add(step.scale(9)));
+        Vec3 step = home.lengthSqr() > 1 ? home.normalize().scale(0.06) : Vec3.ZERO;
+        BlockPos front = BlockPos.containing(p.position().add(step.scale(12)));
         if (p.onGround() && !level.getBlockState(front).getCollisionShape(level, front).isEmpty()) vy = 0.42;
         p.setDeltaMovement(step.x, vy, step.z);
         p.hurtMarked = true;
 
         if (t == 5) say("Тише-тише, закрой ротик и засыпай.");
-        if (t == 40) say("Тссс...");
-        if (t == 70) say("Тихо мычи в тряпочку, спокойной ночи.");
-        if (t == 110) say("Nighty night...");
-        if (t == 145) say("Nice long nap, good boy.");
-        if (t == 180) say("Спокойной ночи...");
-        if (t == 60) p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 300, 0, false, false));
-        if (t == 150) p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100, 0, false, false));
-        if (t % 60 == 30) { soundUntil = 0; playMumble(p); }
-        if (t > 60 && t % 30 == 0) level.playSound(null, p.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 0.8F, 0.8F);
+        if (t == 70) say("Тссс...");
+        if (t == 130) say("Тихо мычи в тряпочку, спокойной ночи.");
+        if (t == 200) say("Nighty night...");
+        if (t == 270) say("Nice long nap, good boy.");
+        if (t == 350) say("Спокойной ночи...");
+        if (t == 190) p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 320, 0, false, false));
+        if (t == 340) p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 120, 0, false, false));
+        if (t % 80 == 30) { soundUntil = 0; playMumble(p); }
+        if (t > 190 && t % 30 == 0) level.playSound(null, p.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 0.8F, 0.8F);
         int bar = struggle / 5;
         p.displayClientMessage(Component.literal("Вырывайся! A/D [" + "|".repeat(bar) + ".".repeat(20 - bar) + "]"), true);
 
-        if (t >= 210) { // темнота, и он снова у столба
+        if (t >= 420) { // темнота, и он снова у столба
             grabbing = false;
             prey = null;
             AttributeInstance speed = getAttribute(Attributes.MOVEMENT_SPEED);
@@ -1090,6 +1094,29 @@ public class CaptorEntity extends PathfinderMob {
         p.teleportTo(level, s.x, s.y, s.z, Set.of(), 0F, 0F, true); // спиной к столбу
         blind(p);
         say("Выспался? Теперь сиди тихо.");
+    }
+
+    // Если рядом уже есть домик, ведёт в него, иначе строит новый и запоминает
+    private void chooseLair(ServerLevel level, ServerPlayer p) {
+        var data = p.getPersistentData();
+        var kept = data.getCompoundOrEmpty("PlayerPersisted"); // не теряется после смерти
+        String key = "captive_lair_" + level.dimension().location();
+        long saved = kept.getLongOr(key, Long.MIN_VALUE);
+        if (saved != Long.MIN_VALUE) {
+            BlockPos old = BlockPos.of(saved);
+            double dx = old.getX() - p.getX(), dz = old.getZ() - p.getZ();
+            if (dx * dx + dz * dz < 150 * 150) {
+                level.getChunk(old.getX() >> 4, old.getZ() >> 4);
+                if (level.getBlockState(old.offset(2, 0, -2)).is(Blocks.LANTERN)
+                        || level.getBlockState(old.offset(-2, 0, -2)).is(Blocks.HAY_BLOCK)) {
+                    lair = old;
+                    return;
+                }
+            }
+        }
+        buildLair(level);
+        kept.putLong(key, lair.asLong());
+        data.put("PlayerPersisted", kept);
     }
 
     // Маленький домик-логово примерно в 35 блоках
